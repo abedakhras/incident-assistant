@@ -12,6 +12,6 @@ record PastIncident(String id, String service, String problem, String cause, Str
     String text = "Problem: " + problem + "\nCause: " + cause + "\nFix: " + fix;
     // A stable ID makes indexing repeatable: a restart updates the row instead of adding a copy.
     String rowId = UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8)).toString();
-    return new Document(rowId, text, Map.of("incidentId", id, "service", service));
+    return new Document(rowId, text, Map.of("type", "incident", "incidentId", id, "service", service));
   }
 }

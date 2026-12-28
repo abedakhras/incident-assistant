@@ -16,9 +16,11 @@ class RagController {
   private static final int MAX_LOG_CHARS = 5_000;
 
   private final RagService service;
+  private final RunbookService runbook;
 
-  RagController(RagService service) {
+  RagController(RagService service, RunbookService runbook) {
     this.service = service;
+    this.runbook = runbook;
   }
 
   /** Retrieval only. Fast, because the chat model is not called. */
@@ -32,9 +34,15 @@ class RagController {
     return service.diagnose(valid(log));
   }
 
+  /** Compares embedding the whole runbook with searching its chunks. The chat model is not called. */
+  @PostMapping(value = "/rag/chunks", consumes = MediaType.TEXT_PLAIN_VALUE)
+  RunbookService.Comparison chunks(@RequestBody String question) {
+    return runbook.compare(valid(question));
+  }
+
   private static String valid(String log) {
     if (log.isBlank() || log.length() > MAX_LOG_CHARS) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Log must be 1 to 5000 characters");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Text must be 1 to 5000 characters");
     }
     return log;
   }

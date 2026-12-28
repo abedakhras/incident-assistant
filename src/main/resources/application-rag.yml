@@ -19,3 +19,5 @@ rag:
   # Measured with nomic-embed-text: matching errors score 0.59 to 0.74, unrelated text below 0.45.
   # A vague error can still pass, so the prompt also tells the model to answer "unknown".
   min-similarity: 0.55
+  # Sections longer than this are split between paragraphs, with one paragraph of overlap.
+  chunk-max-words: 120

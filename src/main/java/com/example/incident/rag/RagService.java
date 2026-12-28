@@ -51,7 +51,8 @@ class RagService {
   /** Retrieval: embeds the log and returns the closest past incidents. */
   List<Match> search(String log) {
     return store.similaritySearch(SearchRequest.builder()
-            .query(log).topK(topK).similarityThreshold(minSimilarity).build())
+            .query(log).topK(topK).similarityThreshold(minSimilarity)
+            .filterExpression("type == 'incident'").build())
         .stream().map(RagService::toMatch).toList();
   }
 
