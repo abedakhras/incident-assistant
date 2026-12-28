@@ -1,0 +1,3 @@
+java.lang.NullPointerException: Cannot invoke "Customer.getEmail()" because "customer" is null
+    at com.shop.order.OrderService.sendReceipt(OrderService.java:84)
+    at com.shop.order.OrderService.complete(OrderService.java:51)

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מעבדת AI</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
+section{border-top:1px solid #d5dae2;padding:16px 0 24px}h2{margin:0 0 4px}p{margin:4px 0 12px}
+textarea,pre{direction:ltr;text-align:left;width:100%;box-sizing:border-box;font:14px/1.5 monospace;padding:12px;border:1px solid #aab3c0;border-radius:6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;min-height:24px;margin:12px 0 0}
+button,select{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #1b4fa8}
+button{background:#1b4fa8;color:#fff;cursor:pointer}button:disabled{opacity:.6}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
+td,th{border:1px solid #d5dae2;padding:6px 8px;text-align:start;vertical-align:top}td.en{direction:ltr;text-align:left}
+.set label{display:flex;flex-direction:column;font-size:14px;direction:ltr}.set input{font:inherit;width:120px;padding:6px;border:1px solid #aab3c0;border-radius:6px}
+</style>
+</head>
+<body>
+<p><a href="/">חזרה לעוזר התקלות</a></p>
+<h1>מעבדת AI</h1>
+
+<section>
+<h2>1. אסטרטגיות פרומפט</h2>
+<p>אותן 8 תקלות, שלוש דרכים לשאול. איזו דרך צודקת יותר?</p>
+<div class="row"><button data-s="ZERO_SHOT">Zero-shot</button><button data-s="FEW_SHOT">Few-shot</button><button data-s="CHAIN_OF_THOUGHT">Chain of thought</button></div>
+<div id="o1" class="wrap" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>2. פרומפטים לפיתוח, עם streaming</h2>
+<p>התשובה מופיעה תוך כדי שהמודל כותב אותה.</p>
+<textarea id="code" rows="7" aria-label="קוד או תיאור"></textarea>
+<div class="row"><select id="task" aria-label="משימה"><option value="UNIT_TESTS">Unit tests</option><option value="SECURITY">Security</option><option value="SQL">SQL</option><option value="DEVOPS">DevOps</option></select><button id="b2">הרץ</button></div>
+<pre id="o2"></pre>
+</section>
+
+<section>
+<h2>3. Tool calling</h2>
+<p>המודל לא יודע מה קורה בשירות, ולכן הוא מבקש להפעיל מתודת Java.</p>
+<textarea id="q" rows="2" aria-label="שאלה">Why is payment-service failing? Check its status and its latest deployment.</textarea>
+<div class="row"><button id="b3">שאל</button></div>
+<pre id="o3" aria-live="polite"></pre>
+</section>
+
+<section>
+<h2>4. Embeddings</h2>
+<p>איזה משפט הכי קרוב במשמעות, גם בלי מילים משותפות?</p>
+<textarea id="e" rows="2" aria-label="משפט">We ran out of DB connections</textarea>
+<div class="row"><button id="b4">השווה</button></div>
+<div id="o4" class="wrap" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>5. Self-criticism</h2>
+<p>המודל כותב הודעה ללקוחות, בודק אותה מול ארבעה חוקים, ומתקן. שלוש קריאות.</p>
+<textarea id="inc" rows="3" aria-label="תקלה">payment-service: HikariPool-1 connection timeout after deployment 2.4.1. 18% of card payments fail.</textarea>
+<div class="row"><button id="b5">הרץ</button></div>
+<pre id="o5" aria-live="polite"></pre>
+</section>
+
+<section>
+<h2>6. הגדרות המודל</h2>
+<p>אותו פרומפט רץ פעמיים. שנה הגדרה אחת בכל פעם, והשווה.</p>
+<textarea id="sp" rows="2" aria-label="פרומפט">Suggest one creative name for an incident assistant app. Reply with the name and one short sentence.</textarea>
+<div class="row set">
+<label>temperature <input id="s1" type="number" min="0" max="2" step="0.1" value="0"></label>
+<label>top P <input id="s2" type="number" min="0.1" max="1" step="0.1" value="1"></label>
+<label>frequency penalty <input id="s3" type="number" min="0" max="2" step="0.5" value="0"></label>
+<label>presence penalty <input id="s4" type="number" min="0" max="2" step="0.5" value="0"></label>
+<label>max tokens <input id="s5" type="number" min="5" max="300" value="60"></label>
+</div>
+<div class="row"><button id="b6">הרץ פעמיים</button></div>
+<pre id="o6" aria-live="polite"></pre>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const SAMPLES={
+UNIT_TESTS:`static int discount(int price, int percent) {
+  if (percent < 0 || percent > 100) throw new IllegalArgumentException("percent");
+  return price - price * percent / 100;
+}`,
+SECURITY:`String sql = "SELECT * FROM users WHERE name = '" + request.getParameter("name") + "'";
+statement.executeQuery(sql);`,
+SQL:`SELECT * FROM orders WHERE YEAR(created_at) = 2026 AND customer_id = 7;`,
+DEVOPS:`Spring Boot application, Java 21, Maven, port 8080.`};
+$('code').value=SAMPLES.UNIT_TESTS;$('task').onchange=()=>$('code').value=SAMPLES[$('task').value];
+const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!r.ok)throw new Error('שגיאה '+r.status+'. פרטים בקונסול של IntelliJ');return r};
+const run=async(b,out,f)=>{b.disabled=true;out.textContent='עובד...';try{await f()}catch(e){out.textContent=e.message}b.disabled=false};
+const table=(head,rows)=>{const t=document.createElement('table');const add=(cells,tag)=>{const r=t.insertRow();cells.forEach(c=>{const x=document.createElement(tag);x.textContent=c;if(tag=='td')x.className='en';r.append(x)})};add(head,'th');rows.forEach(r=>add(r,'td'));return t};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>run(b,$('o1'),async()=>{
+  const r=await(await post('/lab/prompts?strategy='+b.dataset.s,'')).json();
+  const h=document.createElement('p');h.textContent=`${b.textContent}: ${r.correct} מתוך ${r.total} נכון, ${(r.millis/1000).toFixed(1)} שניות`;
+  $('o1').replaceChildren(h,table(['תקלה','נכון','המודל ענה','ניתוח'],r.rows.map(x=>[x.ticket,x.expected,(x.correct?'✓ ':'✗ ')+x.actual,x.analysis])));
+}));
+$('b2').onclick=()=>run($('b2'),$('o2'),async()=>{
+  const r=await post('/lab/dev?task='+$('task').value,$('code').value);const rd=r.body.getReader(),d=new TextDecoder();$('o2').textContent='';
+  for(;;){const{done,value}=await rd.read();if(done)break;$('o2').textContent+=d.decode(value,{stream:true})}
+});
+$('b3').onclick=()=>run($('b3'),$('o3'),async()=>{const r=await(await post('/lab/tools',$('q').value)).json();
+  $('o3').textContent='Tools: '+(r.toolCalls.join(', ')||'none')+'\n\n'+r.answer});
+$('b4').onclick=()=>run($('b4'),$('o4'),async()=>{const r=await(await post('/lab/embeddings',$('e').value)).json();
+  const h=document.createElement('p');h.textContent=`כל משפט הפך ל-${r.dimensions} מספרים`;$('o4').replaceChildren(h,table(['משפט','דמיון'],r.matches.map(m=>[m.sentence,m.similarity.toFixed(3)])))});
+$('b5').onclick=()=>run($('b5'),$('o5'),async()=>{const r=await(await post('/lab/critique',$('inc').value)).json();
+  $('o5').textContent=`1. DRAFT\n${r.draft}\n\n2. CRITIQUE\n${r.critique}\n\n3. IMPROVED\n${r.improved}`});
+$('b6').onclick=()=>run($('b6'),$('o6'),async()=>{
+  const q=new URLSearchParams({temperature:$('s1').value,topP:$('s2').value,frequencyPenalty:$('s3').value,presencePenalty:$('s4').value,maxTokens:$('s5').value});
+  const r=await(await post('/lab/settings?'+q,$('sp').value)).json();
+  $('o6').textContent=r.map((x,i)=>`RUN ${i+1}  (tokens: ${x.outputTokens}, finish: ${x.finishReason})\n${x.text}`).join('\n\n')});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# ברירת המחדל: OpenAI. המפתח מגיע ממשתנה סביבה ולא נשמר בקוד.
+spring:
+  application:
+    name: incident-assistant
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:missing-key}
+      chat:
+        model: gpt-5.4-mini
+        temperature: 0
+      embedding:
+        model: text-embedding-3-small

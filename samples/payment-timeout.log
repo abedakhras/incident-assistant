@@ -1,0 +1,2 @@
+2026-12-20 10:14:03 ERROR payment-service Read timed out after 5000 ms calling https://bank.example/charge
+2026-12-20 10:14:03 WARN  payment-service HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=42)

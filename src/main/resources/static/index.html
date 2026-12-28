@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>עוזר תקלות</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
+textarea,pre{direction:ltr;text-align:left;width:100%;box-sizing:border-box;font:14px/1.5 monospace;padding:12px;border:1px solid #aab3c0;border-radius:6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;min-height:48px}
+button{font:inherit;padding:8px 20px;border:0;border-radius:6px;background:#1b4fa8;color:#fff;cursor:pointer}
+button:disabled{opacity:.6}.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:12px 0}
+</style>
+</head>
+<body>
+<h1>עוזר תקלות</h1>
+<p><a href="/lab.html">מעבדת AI</a></p>
+<label for="log">לוג השגיאה</label>
+<textarea id="log" rows="9">java.lang.NullPointerException: Cannot invoke "Customer.getEmail()" because "customer" is null
+    at com.shop.order.OrderService.sendReceipt(OrderService.java:84)
+    at com.shop.order.OrderService.complete(OrderService.java:51)
+    at com.shop.order.OrderController.complete(OrderController.java:33)</textarea>
+<div class="row">
+  <label>Temperature: <output id="v">0</output> <input id="t" type="range" min="0" max="1" step="0.1" value="0"></label>
+  <button id="go">נתח</button>
+</div>
+<pre id="out" aria-live="polite"></pre>
+<script>
+const $=id=>document.getElementById(id);
+$('t').oninput=()=>$('v').textContent=$('t').value;
+$('go').onclick=async()=>{
+  $('go').disabled=true;$('out').textContent='...';
+  try{
+    const r=await fetch('/diagnose?temperature='+$('t').value,{method:'POST',headers:{'Content-Type':'text/plain'},body:$('log').value});
+    $('out').textContent=JSON.stringify(await r.json(),null,2);
+  }catch(e){$('out').textContent=String(e)}
+  $('go').disabled=false;
+};
+</script>
+</body>
+</html>
