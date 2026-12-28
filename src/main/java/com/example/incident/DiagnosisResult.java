@@ -1,6 +1,6 @@
 package com.example.incident;
 
-/** התשובה של המודל, יחד עם מה שהיא עלתה: טוקנים וזמן. */
+/** The diagnosis plus what it cost: tokens and latency. */
 public record DiagnosisResult(
     ErrorDiagnosis diagnosis,
     String model,

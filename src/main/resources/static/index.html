@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>עוזר תקלות</title>
+<title>Incident Assistant</title>
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
 textarea,pre{direction:ltr;text-align:left;width:100%;box-sizing:border-box;font:14px/1.5 monospace;padding:12px;border:1px solid #aab3c0;border-radius:6px}
@@ -12,16 +12,16 @@ button:disabled{opacity:.6}.row{display:flex;gap:16px;align-items:center;flex-wr
 </style>
 </head>
 <body>
-<h1>עוזר תקלות</h1>
-<p><a href="/lab.html">מעבדת AI</a></p>
-<label for="log">לוג השגיאה</label>
+<h1>Incident Assistant</h1>
+<p><a href="/lab.html">LLM experiments</a></p>
+<label for="log">Error log</label>
 <textarea id="log" rows="9">java.lang.NullPointerException: Cannot invoke "Customer.getEmail()" because "customer" is null
     at com.shop.order.OrderService.sendReceipt(OrderService.java:84)
     at com.shop.order.OrderService.complete(OrderService.java:51)
     at com.shop.order.OrderController.complete(OrderController.java:33)</textarea>
 <div class="row">
   <label>Temperature: <output id="v">0</output> <input id="t" type="range" min="0" max="1" step="0.1" value="0"></label>
-  <button id="go">נתח</button>
+  <button id="go">Diagnose</button>
 </div>
 <pre id="out" aria-live="polite"></pre>
 <script>

@@ -2,7 +2,7 @@ package com.example.incident.lab;
 
 import java.util.List;
 
-/** תקלה מומצאת עם התשובה הנכונה, כדי שאפשר יהיה למדוד דיוק. */
+/** Sample error with its expected category, used to score prompt strategies. */
 record Ticket(String text, Category expected) {
 
   enum Category { DATABASE, NETWORK, CODE_BUG, CONFIGURATION }

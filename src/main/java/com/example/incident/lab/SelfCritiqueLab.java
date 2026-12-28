@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** מעבדה 5: self-criticism. שלוש קריאות למודל: טיוטה, ביקורת, תיקון. */
+/** Draft, review and revise a customer message in three separate model calls. */
 @RestController
 class SelfCritiqueLab {
 
@@ -28,16 +28,15 @@ class SelfCritiqueLab {
 
   @PostMapping(value = "/lab/critique", consumes = MediaType.TEXT_PLAIN_VALUE)
   Result run(@RequestBody String incident) {
-    // קריאה 1: טיוטה.
     String draft = ask("Write a message to customers about this incident. Return only the message.",
         "<incident>\n" + incident + "\n</incident>");
 
-    // קריאה 2: המודל בודק את הטיוטה מול חוקים ברורים. "תשפר" לבד הוא כללי מדי.
+    // Explicit rules give a checkable review; a generic "improve this" does not.
     String critique = ask("You are a strict reviewer. Check the message against each rule. "
             + "For each rule write PASS or FAIL and a short reason. Do not rewrite the message.\n" + RULES,
         "<message>\n" + draft + "\n</message>");
 
-    // קריאה 3: תיקון. המודל לא זוכר את הקריאות הקודמות, ולכן שולחים לו הכול שוב.
+    // Calls are stateless, so the draft and the review are sent again.
     String improved = ask("Rewrite the message so that it follows every rule. Return only the new message.\n" + RULES,
         "<message>\n" + draft + "\n</message>\n<review>\n" + critique + "\n</review>");
 

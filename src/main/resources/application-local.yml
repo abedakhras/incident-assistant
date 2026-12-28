@@ -1,5 +1,5 @@
-# פרופיל local: מודל שרץ על המחשב שלך דרך Ollama. בלי מפתח ובלי תשלום.
-# ל-Ollama יש API בפורמט של OpenAI, ולכן קוד ה-Java לא משתנה, רק הכתובת והמודל.
+# Local model through Ollama. No API key or cost.
+# Ollama exposes an OpenAI-compatible API, so only the URL and the model names change.
 spring:
   ai:
     openai:

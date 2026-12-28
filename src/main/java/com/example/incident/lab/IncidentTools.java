@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
-/** כלים שהמודל יכול לבקש להפעיל. הנתונים מומצאים. במערכת אמיתית כאן תהיה קריאה ל-DB או ל-API. */
+/** Tools the model can call. Uses sample data in place of a real monitoring system. */
 class IncidentTools {
 
   private static final Map<String, String> DEPLOYMENTS = Map.of(
@@ -16,7 +16,7 @@ class IncidentTools {
       "payment-service", "DEGRADED, error rate 18%, database pool 10 of 10 in use",
       "order-service", "HEALTHY, error rate 0.1%");
 
-  /** תיעוד של מה הופעל, כדי שנראה מה המודל בחר. */
+  /** Records each call, so the response shows which tools the model chose. */
   final List<String> calls = new ArrayList<>();
 
   @Tool(description = "Get the latest deployment of a service: version, time and what changed")

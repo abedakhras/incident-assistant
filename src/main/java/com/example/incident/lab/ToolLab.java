@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** מעבדה 3: tool calling. המודל מבקש להפעיל מתודת Java, ו-Spring AI מפעיל אותה ומחזיר לו את התוצאה. */
+/** Answers questions about a service by letting the model call Java methods for live facts. */
 @RestController
 class ToolLab {
 

@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * מעבדה 6: אותו פרומפט פעמיים, עם הגדרות שאתה בוחר.
- * מתאים לפרופיל local. חלק ממודלי OpenAI החדשים לא מקבלים את כל ההגדרות האלה.
+ * Runs one prompt twice with the given sampling settings to show how repeatable the output is.
+ * Intended for the local profile: some OpenAI models reject some of these settings.
  */
 @RestController
 class SettingsLab {
@@ -27,11 +27,11 @@ class SettingsLab {
 
   @PostMapping(value = "/lab/settings", consumes = MediaType.TEXT_PLAIN_VALUE)
   List<Run> run(@RequestBody String prompt,
-                @RequestParam double temperature,       // כמה אקראיות
-                @RequestParam double topP,              // מאיזה חלק של המילים הסבירות מותר לבחור
-                @RequestParam double frequencyPenalty,  // קנס שגדל בכל פעם שמילה חוזרת
-                @RequestParam double presencePenalty,   // קנס קבוע על מילה שכבר הופיעה
-                @RequestParam int maxTokens) {          // איפה לחתוך את התשובה
+                @RequestParam double temperature,
+                @RequestParam double topP,
+                @RequestParam double frequencyPenalty,
+                @RequestParam double presencePenalty,
+                @RequestParam int maxTokens) {
     List<Run> runs = new ArrayList<>();
     for (int i = 0; i < 2; i++) {
       var response = chat.prompt()

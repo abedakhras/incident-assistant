@@ -1,4 +1,4 @@
-# ברירת המחדל: OpenAI. המפתח מגיע ממשתנה סביבה ולא נשמר בקוד.
+# Default provider: OpenAI. The key comes from the environment and is never stored here.
 spring:
   application:
     name: incident-assistant

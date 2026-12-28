@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class DiagnosisService {
 
-  // System prompt: התפקיד והחוקים. נשלח בכל קריאה.
   private static final String SYSTEM = """
       You are a senior Java engineer who diagnoses production errors.
       Use only the log you are given.
@@ -18,11 +17,10 @@ public class DiagnosisService {
 
   private final ChatClient chat;
 
-  // Spring יוצר את ה-Builder לבד, לפי ההגדרות ב-application.yml.
   public DiagnosisService(ChatClient.Builder builder) {
     this.chat = builder
         .defaultSystem(SYSTEM)
-        // המודל חייב לכתוב לפי מבנה ה-record. בלי זה, מודל קטן מחזיר לפעמים JSON לא תקין.
+        // Constrains output to the record schema. Small models otherwise return invalid JSON at times.
         .defaultAdvisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
         .build();
   }
@@ -32,10 +30,9 @@ public class DiagnosisService {
 
     var response = chat.prompt()
         .options(ChatOptions.builder().temperature(temperature))
-        // User prompt: הנתונים של הקריאה הזאת. התגיות מפרידות בין ההוראות ללוג.
+        // The tags separate the untrusted log from the instructions.
         .user(u -> u.text("Diagnose this error:\n<log>\n{log}\n</log>").param("log", log))
         .call()
-        // כאן יוצאת הקריאה למודל, וה-JSON שחוזר הופך לאובייקט Java.
         .responseEntity(ErrorDiagnosis.class);
 
     var metadata = response.response().getMetadata();

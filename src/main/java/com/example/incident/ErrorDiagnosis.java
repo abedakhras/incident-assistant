@@ -2,7 +2,7 @@ package com.example.incident;
 
 import java.util.List;
 
-/** מבנה התשובה. Spring AI הופך אותו ל-JSON Schema ושולח אותו למודל יחד עם השאלה. */
+/** Response contract. Spring AI derives the JSON schema sent to the model from this record. */
 public record ErrorDiagnosis(
     String rootCause,
     Severity severity,

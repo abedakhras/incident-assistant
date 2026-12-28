@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** בודק את כל המסלול מול שרת מדומה שמחקה את OpenAI, בלי מפתח ובלי עלות. */
+/** Exercises the full request path against a fake OpenAI-compatible server. No key or cost. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DiagnosisTest {
 
@@ -57,7 +57,7 @@ class DiagnosisTest {
 
   @Test
   void returnsStructuredDiagnosis() throws Exception {
-    // הסוגריים המסולסלים בודקים שלוג עם JSON לא שובר את התבנית.
+    // The braces check that JSON inside a log does not break the prompt template.
     var response = post("NullPointerException {\"orderId\": 7}", "0.7");
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.body()).contains("\"rootCause\":\"customer is null\"", "\"severity\":\"HIGH\"",

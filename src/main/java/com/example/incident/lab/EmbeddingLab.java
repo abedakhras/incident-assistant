@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** מעבדה 4: embeddings. כל משפט הופך לרשימת מספרים, ומשפטים עם משמעות דומה יוצאים קרובים. */
+/** Ranks sentences by meaning, using cosine similarity between embeddings. */
 @RestController
 class EmbeddingLab {
 
@@ -39,7 +39,7 @@ class EmbeddingLab {
     return new Result(query.length, matches);
   }
 
-  /** דמיון בין שני וקטורים: 1 = אותו כיוון, 0 = אין קשר. */
+  /** 1 means the same direction, 0 means unrelated. */
   static double cosine(float[] a, float[] b) {
     double dot = 0, normA = 0, normB = 0;
     for (int i = 0; i < a.length; i++) {

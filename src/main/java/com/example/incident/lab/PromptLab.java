@@ -10,17 +10,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** מעבדה 1: אותה משימה בשלוש אסטרטגיות של פרומפט, עם מדידת דיוק. */
+/** Compares three prompt strategies on the same labelled tickets, by accuracy and time. */
 @RestController
 class PromptLab {
 
   enum Strategy { ZERO_SHOT, FEW_SHOT, CHAIN_OF_THOUGHT }
 
-  // תשובה ישירה.
   record Direct(Category category) {}
 
-  // ב-chain of thought המודל כותב ניתוח, ורק אחריו קטגוריה. הסדר חשוב:
-  // המודל כותב מילה אחרי מילה, ולכן הניתוח משפיע על ההחלטה רק אם הוא בא קודם.
+  // Field order matters: tokens are generated in sequence, so the analysis
+  // can only influence the category if it is written first.
   record Reasoned(String analysis, Category category) {}
 
   record Row(String ticket, Category expected, String actual, boolean correct, String analysis) {}
@@ -31,7 +30,7 @@ class PromptLab {
       DATABASE, NETWORK, CODE_BUG or CONFIGURATION.
       """;
 
-  // הדוגמאות שונות מהתקלות שבבדיקה. אחרת היינו מגלים למודל את התשובות.
+  // Kept separate from the test set so the answers do not leak into the prompt.
   private static final String EXAMPLES = """
 
       Examples:
@@ -80,9 +79,9 @@ class PromptLab {
       return new Row(ticket.text(), ticket.expected(), String.valueOf(answer.category()),
           answer.category() == ticket.expected(), answer.analysis());
     } catch (OpenAIException e) {
-      throw e; // אין חיבור למודל, או שהמפתח שגוי. זו תקלה, לא טעות של המודל.
+      throw e; // Provider failure (no connection, bad key), not a wrong answer: fail the run.
     } catch (RuntimeException e) {
-      // מודל קטן מחזיר לפעמים JSON לא תקין. סופרים את זה כטעות ולא מפילים את הבדיקה.
+      // Unparseable output counts as a wrong answer instead of aborting the run.
       return new Row(ticket.text(), ticket.expected(), "ERROR: " + e.getClass().getSimpleName(), false, "");
     }
   }

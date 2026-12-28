@@ -1,70 +1,89 @@
-# עוזר תקלות: שלב 1 + מעבדות
+# Incident Assistant
 
-שולחים לוג של שגיאה, ומקבלים סיבה, חומרה, תיקון מוצע ובדיקות להמשך.
-הפרויקט רץ על המחשב שלך. הלוגים בתיקייה `samples` מומצאים.
+A Spring Boot service that uses an LLM to diagnose production errors. It takes a raw error log and returns a typed result: root cause, severity, suggested fix and next checks, together with token usage and response time.
 
-## מה צריך
+It runs fully locally with Ollama, or against OpenAI by changing configuration only.
 
-- Java 21 ומעלה (`java -version`)
-- IntelliJ או טרמינל. את Maven הפרויקט מוריד לבד דרך `mvnw`.
+**Stack:** Java 21+, Spring Boot 4, Spring AI 2, Ollama (Llama 3.2, nomic-embed-text), OpenAI-compatible API
 
-## הרצה: בוחרים אפשרות אחת
+## How it works
 
-### אפשרות א: מודל מקומי (Ollama), בלי מפתח ובלי תשלום
+```mermaid
+flowchart LR
+    A[Error log] --> B[DiagnosisController]
+    B --> C[DiagnosisService]
+    C -->|prompt + JSON schema| D[LLM: Ollama or OpenAI]
+    D -->|structured JSON| C
+    C --> E[Typed diagnosis + tokens + latency]
+```
 
-1. מתקינים את Ollama מהאתר ollama.com.
-2. מורידים שני מודלים: `ollama pull llama3.2` ו-`ollama pull nomic-embed-text`
-3. מריצים:
-   - Mac / Linux: `sh mvnw spring-boot:run -Dspring-boot.run.profiles=local`
-   - Windows PowerShell: `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`
-   - IntelliJ: מגדירים Active profiles = `local` ומריצים את `IncidentAssistantApplication`
+## Design decisions
 
-### אפשרות ב: OpenAI, בתשלום לפי שימוש
+**Structured output instead of free text.** The response maps to a Java record, `ErrorDiagnosis`. A small local model sometimes returned invalid JSON, so the service uses native structured output to constrain the model to the schema.
 
-1. יוצרים מפתח ב-platform.openai.com וקובעים מגבלת הוצאה.
-2. מגדירים את המפתח בטרמינל, לא בקוד:
-   - Mac / Linux: `export OPENAI_API_KEY=...`
-   - Windows PowerShell: `$env:OPENAI_API_KEY="..."`
-3. מריצים מאותו טרמינל: `sh mvnw spring-boot:run` או `.\mvnw.cmd spring-boot:run`
+**"Unknown" is a valid answer.** The system prompt limits the model to the supplied log and tells it to return `unknown` when the cause is unclear, instead of guessing.
 
-פותחים בדפדפן: http://localhost:8080
+**Logs are untrusted input.** The log is wrapped in delimiters and the model is told to ignore instructions inside it. This reduces prompt injection risk but does not eliminate it.
 
-## איך זה מתחבר
+**The provider is configuration.** Ollama exposes an OpenAI-compatible API, so one client serves both. Switching changes the URL and model name, not the Java code.
 
-1. `index.html` שולח את הלוג ל-`POST /diagnose`.
-2. `DiagnosisController` בודק את הקלט.
-3. `DiagnosisService` בונה את הפרומפט: חוקים קבועים (system) ולוג (user).
-4. `ChatClient` של Spring AI שולח בקשת HTTP למודל. הכתובת והמודל מגיעים מ-`application.yml`.
-5. המודל מחזיר JSON, ו-Spring AI הופך אותו ל-`ErrorDiagnosis`.
-6. `DiagnosisResult` מוסיף כמה טוקנים וכמה זמן זה לקח.
+**Cost and latency are visible.** Every diagnosis reports input tokens, output tokens and duration.
 
-## תרגיל
+## LLM experiments
 
-1. שלח את אותו לוג חמש פעמים עם temperature 0, ואז חמש פעמים עם 1. השווה את `rootCause`.
-2. שלח את `samples/unclear.log`. האם המודל אומר "unknown", או מנחש?
-3. הוסף ל-`ErrorDiagnosis` שדה `String analysis`, **ראשון** לפני `rootCause`, והרץ שוב את ה-NullPointerException. מה קרה ל-"unknown"?
+The `lab` package holds small, isolated experiments that sit beside the main service. The UI is at `/lab.html`.
 
-## בעיות נפוצות
+| Area | What it demonstrates |
+| --- | --- |
+| Prompt strategies | Zero-shot, few-shot and chain of thought, scored on the same labelled tickets for accuracy and time |
+| Tool calling | The model calls Java methods to fetch sample deployment and service status; every call is recorded |
+| Embeddings | Finding text by meaning rather than by keyword |
+| Self-critique | Draft, review and revise in separate model calls |
+| Sampling settings | The effect of temperature, top P, penalties and token limits on output |
+| Developer tasks | Streaming responses for unit tests, security review, SQL review and Dockerfiles |
 
-- שגיאת 500 ו-401 בלוג: המפתח של OpenAI חסר או שגוי.
-- Connection refused: Ollama לא רץ.
-- model not found: צריך להריץ `ollama pull llama3.2`.
+## Run locally
 
-## בדיקות
+Requires JDK 21 or later and [Ollama](https://ollama.com). No API key is needed.
 
-`sh mvnw test`: רץ מול מודל מדומה, בלי מפתח ובלי עלות.
+```bash
+ollama pull llama3.2
+ollama pull nomic-embed-text
+sh mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
 
-## המעבדות: http://localhost:8080/lab.html
+On Windows PowerShell:
 
-הקוד בחבילה `com.example.incident.lab`. כל מעבדה היא קובץ אחד קצר.
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
 
-| מעבדה | קובץ | מה לומדים |
-| --- | --- | --- |
-| 1 | `PromptLab` | zero-shot, few-shot ו-chain of thought, עם מדידת דיוק |
-| 2 | `DevTaskLab` | פרומפטים לטסטים, אבטחה, SQL ו-DevOps, עם streaming |
-| 3 | `ToolLab`, `IncidentTools` | המודל מפעיל מתודות Java |
-| 4 | `EmbeddingLab` | משפטים הופכים למספרים, והבסיס ל-RAG |
-| 5 | `SelfCritiqueLab` | טיוטה, ביקורת ותיקון בשלוש קריאות |
-| 6 | `SettingsLab` | temperature, top P, penalties ו-max tokens |
+Open http://localhost:8080, or call the API:
 
-ב-`DiagnosisService` נוסף `ENABLE_NATIVE_STRUCTURED_OUTPUT`: המודל חייב לכתוב לפי מבנה ה-record.
+```bash
+curl -H "Content-Type: text/plain" \
+  --data-binary @samples/null-pointer.log \
+  "http://localhost:8080/diagnose?temperature=0"
+```
+
+To use OpenAI, set `OPENAI_API_KEY` and run without the `local` profile.
+
+## Tests
+
+```bash
+sh mvnw test
+```
+
+Tests send real HTTP requests through the service to a fake OpenAI-compatible server, so they need no API key and cost nothing. They cover structured output, token reporting, logs that contain JSON, and input validation.
+
+## Current limitations
+
+- The incident tools use in-memory sample data, not a real monitoring system.
+- The labelled ticket set is small, so its scores compare approaches rather than prove accuracy.
+- There is no authentication or rate limiting. The service is not intended for public deployment as is.
+
+## Next steps
+
+- Retrieval (RAG) over past incidents and runbooks, with cited sources
+- An agent that investigates in several steps and requires human approval before any action
+- Exposing the incident tools through MCP

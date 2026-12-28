@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
-/** מעבדה 2: ספריית פרומפטים לפיתוח. התשובה מגיעה ב-streaming, מילה אחרי מילה. */
+/** Prompts for common development tasks, streamed to the client as they are generated. */
 @RestController
 class DevTaskLab {
 
@@ -44,7 +44,7 @@ class DevTaskLab {
     return chat.prompt()
         .system("You are a senior engineer.\n" + task.prompt)
         .user(u -> u.text("<input>\n{input}\n</input>").param("input", input))
-        .stream()   // במקום call(): לא מחכים לתשובה המלאה
+        .stream()
         .content();
   }
 }
