@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Runbook search with chunks</title>
+<title>Ask the runbook</title>
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
 input{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid #aab3c0;border-radius:6px}
@@ -11,18 +11,28 @@ button.q{background:#fff;color:#1b4fa8;font-size:14px;padding:4px 10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}h2{margin:24px 0 8px;font-size:20px}
 .card{border:1px solid #d5dae2;border-radius:6px;padding:12px 16px;margin:0 0 12px}.card.best{border:2px solid #1b4fa8}
 .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.bar{height:10px;background:#e8ecf2;border-radius:4px;margin:8px 0;overflow:hidden}.bar i{display:block;height:100%;background:#1b4fa8}
-.whole .bar i{background:#7a8699}.t{white-space:pre-line;font-size:14px;margin:8px 0 0}
+.whole .bar i{background:#7a8699}.ans{background:#eef4fd;border:2px solid #1b4fa8;border-radius:6px;padding:12px 16px;white-space:pre-line}.ans.no{background:#f4f6f9;border-color:#7a8699}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;border:1px solid #aab3c0;border-radius:6px;padding:12px;font:14px/1.5 monospace}
+.t{white-space:pre-line;font-size:14px;margin:8px 0 0}
 </style>
 </head>
 <body>
 <p><a href="/">Back to Incident Assistant</a></p>
-<h1>Runbook search with chunks</h1>
-<p>Compares one vector for the whole runbook with one vector for each chunk.</p>
+<h1>Ask the runbook</h1>
+<p>Finds the closest sections of a long runbook and gives them to the model with the question.</p>
 <label for="q">Question</label>
 <input id="q" value="A customer paid twice for the same order. What do I do?">
 <div class="row" id="ex"></div>
-<button id="go">Compare</button>
+<div class="row"><button id="ask">Ask with the runbook</button><button id="no">Ask without the runbook</button><button id="go">Compare search only</button></div>
 <p id="st" aria-live="polite"></p>
+<section id="a" hidden>
+<h2>1. Retrieval: closest chunks</h2><div id="ac"></div>
+<h2>2. Augmentation: the prompt sent to the model</h2><pre id="ap"></pre>
+<h2>3. Generation: the answer</h2><div class="ans" id="aa"></div><p id="at"></p>
+</section>
+<section id="n" hidden>
+<h2>Answer without the runbook</h2><div class="ans no" id="na"></div><p id="nt"></p>
+</section>
 <section id="r" hidden>
 <h2>Whole document, one vector</h2><div id="w"></div>
 <h2 id="ch"></h2><div id="c"></div>
@@ -32,15 +42,23 @@ const $=id=>document.getElementById(id);
 const card=(cls,title,score,words,text)=>{const d=document.createElement('div'),t=document.createElement('div'),b=document.createElement('strong'),s=document.createElement('span'),bar=document.createElement('div'),i=document.createElement('i');
   d.className='card '+cls;t.className='top';b.textContent=title;s.textContent=`similarity ${score.toFixed(3)} · ${words} words`;t.append(b,s);bar.className='bar';i.style.width=Math.max(0,score*100)+'%';bar.append(i);d.append(t,bar);
   if(text){const p=document.createElement('p');p.className='t';p.textContent=text;d.append(p)}return d};
-const go=async()=>{$('go').disabled=true;$('r').hidden=true;$('st').textContent='Working...';
-  try{const r=await fetch('/rag/chunks',{method:'POST',headers:{'Content-Type':'text/plain'},body:$('q').value});
-    if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');
-    if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');
-    const x=await r.json();$('w').replaceChildren(card('whole','Payment service runbook',x.wholeDocumentSimilarity,x.wholeDocumentWords));
-    $('ch').textContent=`Closest 3 of ${x.totalChunks} chunks`;$('c').replaceChildren(...x.chunks.map((c,i)=>card(i?'':'best',c.section,c.similarity,c.words,c.text)));
-    $('r').hidden=false;$('st').textContent=''}catch(e){$('st').textContent=e.message}$('go').disabled=false};
-['How large can the connection pool be?','Who do I call at night?','How do I go back to the previous version?'].forEach(t=>{const b=document.createElement('button');b.className='q';b.textContent=t;b.onclick=()=>{$('q').value=t;go()};$('ex').append(b)});
-$('go').onclick=go;$('q').onkeydown=e=>{if(e.key==='Enter'&&!$('go').disabled)go()};
+const post=async url=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:$('q').value});
+  if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');
+  if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');return r.json()};
+const cards=cs=>cs.map((c,i)=>card(i?'':'best',c.section,c.similarity,c.words,c.text));
+const buttons=['ask','no','go'];
+const run=async(msg,f)=>{buttons.forEach(b=>$(b).disabled=true);['a','n','r'].forEach(s=>$(s).hidden=true);$('st').textContent=msg;
+  try{await f();$('st').textContent=''}catch(e){$('st').textContent=e.message}buttons.forEach(b=>$(b).disabled=false)};
+const secs=x=>(x.millis/1000).toFixed(1)+' s';
+$('ask').onclick=()=>run('Searching the runbook, then asking the model...',async()=>{const x=await post('/rag/ask');
+  $('ac').replaceChildren(...cards(x.chunks));$('ap').textContent=x.prompt;$('aa').textContent=x.answer;$('at').textContent=secs(x);$('a').hidden=false});
+$('no').onclick=()=>run('Asking the model without the runbook...',async()=>{const x=await post('/rag/ask?useRunbook=false');
+  $('na').textContent=x.answer;$('nt').textContent=secs(x);$('n').hidden=false});
+$('go').onclick=()=>run('Searching...',async()=>{const x=await post('/rag/chunks');
+  $('w').replaceChildren(card('whole','Payment service runbook',x.wholeDocumentSimilarity,x.wholeDocumentWords));
+  $('ch').textContent=`Closest 3 of ${x.totalChunks} chunks`;$('c').replaceChildren(...cards(x.chunks));$('r').hidden=false});
+['How large can the connection pool be?','Who do I call at night?','How do I go back to the previous version?'].forEach(t=>{const b=document.createElement('button');b.className='q';b.textContent=t;b.onclick=()=>{$('q').value=t};$('ex').append(b)});
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!$('ask').disabled)$('ask').click()};
 </script>
 </body>
 </html>

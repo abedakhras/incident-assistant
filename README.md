@@ -29,7 +29,7 @@ Send it a stack trace or log extract. It returns a typed result with the root ca
 | --- | --- |
 | **Reliable structured output** | Model responses are constrained to a JSON schema derived from a Java record, so callers get a typed contract instead of free text. [`DiagnosisService`](src/main/java/com/example/incident/DiagnosisService.java) |
 | **Retrieval-augmented generation (RAG)** | Finds similar past incidents in PostgreSQL with pgvector, adds them to the prompt, and returns a diagnosis with verified source IDs. [`RagService`](src/main/java/com/example/incident/rag/RagService.java) |
-| **Document chunking** | Splits a long runbook by topic, with overlap in long sections, and filters the search by document type. [`MarkdownChunker`](src/main/java/com/example/incident/rag/MarkdownChunker.java) |
+| **Question answering over documents** | Splits a long runbook into chunks by topic, retrieves the closest ones and answers only from them. [`MarkdownChunker`](src/main/java/com/example/incident/rag/MarkdownChunker.java) |
 | **Tool calling** | The model decides which Java methods to call to look up service health and recent deployments, and the response lists every call it made. [`ToolLab`](src/main/java/com/example/incident/lab/ToolLab.java) |
 | **Prompt evaluation** | Zero-shot, few-shot and chain-of-thought prompts are scored against labelled errors for accuracy and time. Few-shot examples stay separate from the test set. [`PromptLab`](src/main/java/com/example/incident/lab/PromptLab.java) |
 | **Multi-step LLM workflow** | A draft, review and revise pipeline checks customer messages against explicit rules. [`SelfCritiqueLab`](src/main/java/com/example/incident/lab/SelfCritiqueLab.java) |
@@ -110,7 +110,7 @@ docker compose up -d
 sh mvnw spring-boot:run -Dspring-boot.run.profiles=local,rag
 ```
 
-Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html compares searching a long runbook as a whole with searching its chunks. The endpoints are `POST /rag/search`, `POST /rag/diagnose` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
+Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html answers questions from a long runbook, and can ask the same model without the runbook for comparison. The endpoints are `POST /rag/search`, `POST /rag/diagnose`, `POST /rag/ask` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
 
 To use OpenAI, set `OPENAI_API_KEY` and run without the `local` profile. The RAG table is sized for `nomic-embed-text`, so RAG with OpenAI also needs `dimensions: 1536` and a new table.
 
@@ -127,6 +127,8 @@ Integration tests start the full application and send HTTP requests through it t
 ## Scope and roadmap
 
 This is a personal project. The service data behind the tools and the past incidents are sample data, and authentication and rate limiting are not included.
+
+Retrieval does not guarantee a correct answer. Asked how large the connection pool can be, Llama 3.2 received the right section but answered 200, the database total, instead of 50 per instance.
 
 Planned:
 

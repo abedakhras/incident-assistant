@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,6 +39,12 @@ class RagController {
   @PostMapping(value = "/rag/chunks", consumes = MediaType.TEXT_PLAIN_VALUE)
   RunbookService.Comparison chunks(@RequestBody String question) {
     return runbook.compare(valid(question));
+  }
+
+  /** Answers from the runbook, or from the model alone when useRunbook is false. */
+  @PostMapping(value = "/rag/ask", consumes = MediaType.TEXT_PLAIN_VALUE)
+  RunbookService.Answer ask(@RequestBody String question, @RequestParam(defaultValue = "true") boolean useRunbook) {
+    return useRunbook ? runbook.answer(valid(question)) : runbook.answerWithoutRunbook(valid(question));
   }
 
   private static String valid(String log) {
