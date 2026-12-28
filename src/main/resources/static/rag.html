@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnosis with past incidents</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
+textarea,pre{width:100%;box-sizing:border-box;font:14px/1.5 monospace;padding:12px;border:1px solid #aab3c0;border-radius:6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;margin:8px 0 0}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #1b4fa8;background:#1b4fa8;color:#fff;cursor:pointer}button:disabled{opacity:.6}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}h2{margin:24px 0 4px;font-size:20px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #d5dae2;padding:6px 8px;text-align:left;vertical-align:top;white-space:pre-line}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<p><a href="/">Back to Incident Assistant</a></p>
+<h1>Diagnosis with past incidents</h1>
+<label for="log">Error log</label>
+<textarea id="log" rows="4">ERROR payment-service HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=42)</textarea>
+<div class="row"><button id="s">Find similar incidents</button><button id="d">Diagnose with RAG</button></div>
+<p id="st" aria-live="polite"></p>
+<section id="r" hidden><h2>1. Retrieval: similar incidents</h2><div id="m" class="wrap"></div></section>
+<section id="a" hidden><h2>2. Augmentation: the prompt sent to the model</h2><pre id="p"></pre></section>
+<section id="g" hidden><h2>3. Generation: the answer</h2><pre id="o"></pre></section>
+<script>
+const $=id=>document.getElementById(id);
+const post=async url=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:$('log').value});
+  if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');
+  if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');return r.json()};
+const showMatches=ms=>{$('r').hidden=false;$('m').textContent='';
+  if(!ms.length){$('m').textContent='No past incident is similar enough.';return}
+  const t=document.createElement('table'),add=(cells,tag)=>{const r=t.insertRow();cells.forEach(c=>{const x=document.createElement(tag);x.textContent=c;r.append(x)})};
+  add(['Incident','Service','Similarity','Text'],'th');ms.forEach(m=>add([m.incidentId,m.service,m.similarity.toFixed(3),m.text],'td'));$('m').append(t)};
+const run=async f=>{$('s').disabled=$('d').disabled=true;$('r').hidden=$('a').hidden=$('g').hidden=true;$('st').textContent='Working...';
+  try{await f();$('st').textContent=''}catch(e){$('st').textContent=e.message}$('s').disabled=$('d').disabled=false};
+$('s').onclick=()=>run(async()=>showMatches(await post('/rag/search')));
+$('d').onclick=()=>run(async()=>{const x=await post('/rag/diagnose');showMatches(x.matches);
+  if(x.prompt){$('a').hidden=false;$('p').textContent=x.prompt}
+  $('g').hidden=false;$('o').textContent=JSON.stringify(x.diagnosis,null,2)+'\n\n'+(x.millis/1000).toFixed(1)+' s'});
+</script>
+</body>
+</html>

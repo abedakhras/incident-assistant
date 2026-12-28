@@ -28,6 +28,7 @@ Send it a stack trace or log extract. It returns a typed result with the root ca
 | Capability | Implementation |
 | --- | --- |
 | **Reliable structured output** | Model responses are constrained to a JSON schema derived from a Java record, so callers get a typed contract instead of free text. [`DiagnosisService`](src/main/java/com/example/incident/DiagnosisService.java) |
+| **Retrieval-augmented generation (RAG)** | Finds similar past incidents in PostgreSQL with pgvector, adds them to the prompt, and returns a diagnosis with verified source IDs. [`RagService`](src/main/java/com/example/incident/rag/RagService.java) |
 | **Tool calling** | The model decides which Java methods to call to look up service health and recent deployments, and the response lists every call it made. [`ToolLab`](src/main/java/com/example/incident/lab/ToolLab.java) |
 | **Prompt evaluation** | Zero-shot, few-shot and chain-of-thought prompts are scored against labelled errors for accuracy and time. Few-shot examples stay separate from the test set. [`PromptLab`](src/main/java/com/example/incident/lab/PromptLab.java) |
 | **Multi-step LLM workflow** | A draft, review and revise pipeline checks customer messages against explicit rules. [`SelfCritiqueLab`](src/main/java/com/example/incident/lab/SelfCritiqueLab.java) |
@@ -46,9 +47,26 @@ flowchart LR
     C -->|diagnosis, tokens, latency| A
 ```
 
+### RAG flow
+
+```mermaid
+flowchart LR
+    I[Past incidents] -->|embed once at startup| V[(PostgreSQL + pgvector)]
+    L[New error log] -->|embed| S[Similarity search]
+    V --> S
+    S -->|top 3 above threshold| P[Prompt: incidents + log]
+    P --> M{{LLM}}
+    M --> C[Check cited IDs]
+    C --> R[Diagnosis + sources]
+```
+
 ## Design decisions
 
 **An honest "unknown" beats a confident guess.** The model may use only the supplied log and must return `unknown` when the cause is unclear. In incident response, a wrong diagnosis costs more than a missing one.
+
+**The similarity threshold was measured, not guessed.** With `nomic-embed-text`, errors that match a past incident scored 0.59 to 0.74, and unrelated text stayed below 0.45, so the cutoff is 0.55. If nothing passes it, the model is not called.
+
+**Citations are checked in code.** The model may cite only incidents that were actually retrieved. In testing, Llama 3.2 sometimes answered `unknown` and still suggested a fix from an unrelated incident, so the service discards that fix.
 
 **Logs are untrusted input.** They can contain user-supplied text, so they are delimited from the instructions, and the model is told to ignore any commands inside them. This lowers prompt injection risk but does not remove it.
 
@@ -80,7 +98,18 @@ sh mvnw spring-boot:run -Dspring-boot.run.profiles=local
 
 On Windows PowerShell, use `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`.
 
-To use OpenAI, set `OPENAI_API_KEY` and run without the profile.
+### With RAG
+
+RAG needs PostgreSQL with pgvector. The compose file starts one on port 5433:
+
+```bash
+docker compose up -d
+sh mvnw spring-boot:run -Dspring-boot.run.profiles=local,rag
+```
+
+Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. The endpoints are `POST /rag/search` and `POST /rag/diagnose`. The table is created automatically, and the bundled incidents are sample data.
+
+To use OpenAI, set `OPENAI_API_KEY` and run without the `local` profile. The RAG table is sized for `nomic-embed-text`, so RAG with OpenAI also needs `dimensions: 1536` and a new table.
 
 The diagnosis UI is at http://localhost:8080, and the other capabilities are at http://localhost:8080/lab.html.
 
@@ -90,14 +119,14 @@ The diagnosis UI is at http://localhost:8080, and the other capabilities are at 
 sh mvnw test
 ```
 
-Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, and input validation.
+Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, input validation, and the RAG rules for prompts, citations and unmatched errors. They do not need a database.
 
 ## Scope and roadmap
 
-This is a personal project. The service data behind the tools is sample data, and authentication and rate limiting are not included.
+This is a personal project. The service data behind the tools and the past incidents are sample data, and authentication and rate limiting are not included.
 
 Planned:
 
-- **RAG** over past incidents and runbooks, with cited sources
+- **RAG evaluation** on a larger labelled set, and runbooks as a second source
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients
