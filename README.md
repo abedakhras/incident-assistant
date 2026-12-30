@@ -4,7 +4,7 @@
 
 Send it a stack trace or log extract. It returns a typed result with the root cause, severity, suggested fix and next checks, plus the token usage and latency of the call.
 
-`Java 21` `Spring Boot 4` `Spring AI 2` `OpenAI API` `Ollama` `Llama 3.2`
+`Java 21` `Spring Boot 4` `Spring AI 2` `RAG` `PostgreSQL + pgvector` `OpenAI API` `Ollama` `Llama 3.2`
 
 ```json
 {
@@ -22,6 +22,30 @@ Send it a stack trace or log extract. It returns a typed result with the root ca
 ```
 
 *Illustrative response. Wording, token counts and latency vary by model and hardware.*
+
+## Answers from company knowledge (RAG)
+
+The model does not know this company's incidents or procedures. So the service finds the relevant past incidents or runbook sections by meaning, using vector search in PostgreSQL. It adds that text to the prompt, and the model answers from it.
+
+```mermaid
+flowchart LR
+    K["Past incidents<br/>and runbook"] -->|chunk and embed| V[("PostgreSQL<br/>+ pgvector")]
+    Q["Error log<br/>or question"] -->|embed| R["Retrieve<br/>closest 3"]
+    V --> R
+    R --> A["Augment<br/>the prompt"]
+    A --> G["Generate<br/>LLM answer"]
+```
+
+The same model, with and without RAG:
+
+| Input | Without RAG | With RAG |
+| --- | --- | --- |
+| Log: `HikariPool-1 - Connection is not available` | `unknown` | Connection pool too small. Raise it to 50, as in incident INC-101 |
+| "How do I go back to the previous version?" | Suggests the "History" feature of a text editor | Open the release page, choose the previous version and select Redeploy |
+
+*Summarised from runs with Llama 3.2 on sample data.*
+
+**[How the RAG pipeline works](docs/rag.md)** covers each step, the code behind it, measured similarity scores and where it can fail.
 
 ## Engineering highlights
 
@@ -47,21 +71,6 @@ flowchart LR
     D -->|structured JSON| C
     C -->|diagnosis, tokens, latency| A
 ```
-
-### RAG flow
-
-```mermaid
-flowchart LR
-    I[Past incidents] -->|embed once at startup| V[(PostgreSQL + pgvector)]
-    L[New error log] -->|embed| S[Similarity search]
-    V --> S
-    S -->|top 3 above threshold| P[Prompt: incidents + log]
-    P --> M{{LLM}}
-    M --> C[Check cited IDs]
-    C --> R[Diagnosis + sources]
-```
-
-[How the RAG pipeline works](docs/rag.md) explains each step with a worked example.
 
 ## Design decisions
 
