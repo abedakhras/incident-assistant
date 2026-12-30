@@ -78,13 +78,16 @@ Hybrid search has a cost: it lost one question that search by meaning had found.
 
 **Answers:** the first version answered 13 of 17 correctly although the search had found every section. Three of the four errors were refusals: the model said the runbook did not cover the question, because the wording was different. Telling it to match by meaning fixed them, and the improvement held on questions that were not used to write the prompt:
 
-| Correct answers | First prompt | Revised prompt |
-| --- | --- | --- |
-| First set (17) | 13 | **17** |
-| Unseen set (9) | 5 | **7** |
-| Said there is no answer, when there is none (6) | 6 | 6 |
+| Correct answers | First prompt | Revised prompt | Revised prompt and hybrid search |
+| --- | --- | --- | --- |
+| First set (17) | 13 | **17** | 15 |
+| Unseen set (9) | 5 | **7** | **7** |
+| Error codes (5) | - | - | 4 |
+| Said there is no answer, when there is none (6) | 6 | 6 | 6 |
 
-*Llama 3.2 at temperature 0, before hybrid search was added. The sets are small and answers are checked by pattern, so treat the scores as a guide.*
+Hybrid search made error codes usable but cost two answers in the first set: one question lost its section, and in the other the model again confused the two connection limits. Reranking the merged results is the next step.
+
+*Llama 3.2 at temperature 0. The first two columns used search by meaning and the runbook before error codes were added. The sets are small and answers are checked by pattern, so treat the scores as a guide.*
 
 <details>
 <summary><b>The first 20 questions, with the first prompt</b></summary>
