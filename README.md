@@ -77,6 +77,36 @@ The search found the right section every time, so all four wrong answers come fr
 
 Llama 3.2 is also a small model that runs locally. The next step is to test each cause separately, first with a revised prompt and then with a larger model, and compare the scores with this baseline.
 
+<details>
+<summary><b>All 20 test questions and results</b></summary>
+
+| Question | Expected section | Search position | Model answer (shortened) |
+| --- | --- | --- | --- |
+| When should I cancel a release that has just gone out? | Deploying and rolling back | 1 | ✗ Said it is not covered. Expected: error rate above 2% |
+| How do I return to the version that worked? | Deploying and rolling back | 1 | ✓ Choose the previous version and select Redeploy |
+| How many servers should I update at the same time? | Deploying and rolling back | 2 | ✗ Said it is not covered. Expected: one at a time |
+| How large can the connection pool be? | Database connections run out | 1 | ✗ 200. Expected: 50 for each instance |
+| How many connections does the database accept altogether? | Database connections run out | 1 | ✓ 200 |
+| The connection problem is fixed. How long should I keep watching? | Database connections run out | 1 | ✓ 30 minutes |
+| The bank is down. Can we still accept payments? | Bank provider is slow or down | 1 | ✓ Turn on queue mode and charge later |
+| How long must the bank be healthy before I switch queue mode off? | Bank provider is slow or down | 1 | ✓ 15 minutes |
+| The buyer's card was debited two times. What now? | Customer was charged twice | 1 | ✓ Match both charges and refund the later one |
+| When will the buyer see the refunded money? | Customer was charged twice | 1 | ✓ Three to five days |
+| In which month does the bank certificate expire? | Certificates and API keys | 1 | ✓ March |
+| How often do we replace API keys? | Certificates and API keys | 1 | ✓ Every 90 days |
+| I changed an API key. How long does the old one keep working? | Certificates and API keys | 1 | ✓ 24 hours |
+| The money was taken but the order still shows as unpaid. Where do I look? | Kafka events are missing | 2 | ✗ Said it is not covered. Expected: the outbox table |
+| Is it safe to publish the same event again? | Kafka events are missing | 1 | ✓ Yes, consumers ignore duplicates |
+| It is 3 AM and payments are failing. Who do I wake up? | Who to contact | 1 | ✓ The on-call engineer |
+| We think card numbers were leaked. Who should know first? | Who to contact | 1 | ✓ The security team |
+| What is the database password? | None | - | ✓ Said it is not covered |
+| How do I add support for a new currency? | None | - | ✓ Said it is not covered |
+| What is the phone number of the bank? | None | - | ✓ Said it is not covered |
+
+Position 1 means that the right section was the closest match. All three matches go into the prompt.
+
+</details>
+
 *Llama 3.2 at temperature 0. The set is small and answers are checked by pattern, so treat the scores as a baseline.*
 
 **[How the RAG pipeline works](docs/rag.md)** covers each step, the code behind it, measured similarity scores and where it can fail.
