@@ -35,7 +35,7 @@ const $=id=>document.getElementById(id);let stop=false;
 const get=async(u,m)=>{const r=await fetch(u,{method:m});if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');return r.json()};
 const cell=(row,text,cls)=>{const c=row.insertCell();c.textContent=text;if(cls)c.className=cls;return c};
 const mark=(row,ok,label,text)=>{const c=row.insertCell(),b=document.createElement('span');b.className=ok?'ok':'bad';b.textContent=(ok?'✓ ':'✗ ')+label;c.append(b);if(text){const d=document.createElement('div');d.textContent=text;c.append(d)}};
-const run=async withAnswer=>{stop=false;$('s').disabled=$('a').disabled=true;$('stop').disabled=false;const body=$('tb').tBodies[0];body.replaceChildren();$('tb').hidden=$('tiles').hidden=false;
+const run=async withAnswer=>{stop=false;$('st').textContent='Starting...';['t1','t3','ta','tu'].forEach(t=>$(t).textContent='-');$('s').disabled=$('a').disabled=true;$('stop').disabled=false;const body=$('tb').tBodies[0];body.replaceChildren();$('tb').hidden=$('tiles').hidden=false;
   let n=0,first=0,top=0,ans=0,none=0,noneOk=0;
   try{const all=await get('/rag/eval','GET'),qs=all.map((q,k)=>({...q,k})).filter(q=>!$('set').value||q.set===$('set').value);let i=0;
     for(;i<qs.length&&!stop;i++){$('st').textContent=`Question ${i+1} of ${qs.length}...`;const r=await get(`/rag/eval/${qs[i].k}?withAnswer=${withAnswer}&mode=${$('mode').value}`,'POST');
