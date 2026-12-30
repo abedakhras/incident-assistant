@@ -16,8 +16,10 @@ spring:
 
 rag:
   top-k: 3
-  # Measured with nomic-embed-text: matching errors score 0.59 to 0.74, unrelated text below 0.45.
-  # A vague error can still pass, so the prompt also tells the model to answer "unknown".
+  # Measured with nomic-embed-text: matching errors score 0.66 to 0.87, everyday text up to 0.41.
+  # A vague log line can still pass, so the prompt also tells the model to answer "unknown".
   min-similarity: 0.55
   # Sections longer than this are split between paragraphs, with one paragraph of overlap.
   chunk-max-words: 120
+  # The optional reranking model (23 MB) is downloaded here on first use.
+  reranker-directory: ${user.home}/.incident-assistant/reranker

@@ -16,12 +16,12 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Runs two searches, by meaning and by exact words, and merges the two ranked lists. */
+/** Runs two searches, by meaning and by exact words, and merges the two ranked lists. Reranking is optional. */
 @Component
 @Profile("rag")
 class HybridSearch {
 
-  enum Mode { MEANING, WORDS, HYBRID }
+  enum Mode { MEANING, WORDS, HYBRID, RERANKED }
 
   /** Ranks start at 1. Zero means that this search did not find the document. */
   record Hit(Document document, int meaningRank, int wordsRank, double score) {}
@@ -34,13 +34,15 @@ class HybridSearch {
   private final VectorStore store;
   private final JdbcTemplate jdbc;
   private final JsonMapper json;
+  private final Reranker reranker;
   private final String table;
 
-  HybridSearch(VectorStore store, JdbcTemplate jdbc, JsonMapper json,
+  HybridSearch(VectorStore store, JdbcTemplate jdbc, JsonMapper json, Reranker reranker,
                @Value("${spring.ai.vectorstore.pgvector.table-name}") String table) {
     this.store = store;
     this.jdbc = jdbc;
     this.json = json;
+    this.reranker = reranker;
     this.table = table;
     // The vector store has created the table by now. This index makes the word search fast.
     jdbc.execute("CREATE INDEX IF NOT EXISTS " + table + "_words ON " + table
@@ -50,7 +52,13 @@ class HybridSearch {
   List<Hit> search(String query, String type, int topK, Mode mode) {
     List<Document> byMeaning = mode == Mode.WORDS ? List.of() : byMeaning(query, type);
     List<Document> byWords = mode == Mode.MEANING ? List.of() : byWords(query, type);
-    return fuse(byMeaning, byWords).stream().limit(topK).toList();
+    List<Hit> merged = fuse(byMeaning, byWords);
+    if (mode == Mode.RERANKED) {
+      List<Hit> candidates = merged.stream().limit(CANDIDATES).toList();
+      merged = reranker.order(query, candidates.stream().map(hit -> hit.document().getText()).toList())
+          .stream().map(candidates::get).toList();
+    }
+    return merged.stream().limit(topK).toList();
   }
 
   /** Finds text with a similar meaning, even when no word is the same. */

@@ -19,9 +19,9 @@ select{font:inherit;padding:7px 10px;border:1px solid #aab3c0;border-radius:6px;
 <p>Runs questions with known answers and scores two things separately: did the search find the right section, and is the answer correct?</p>
 <div class="row">
 <label>Questions <select id="set"><option value="">All</option><option value="base">First set</option><option value="unseen">Unseen set</option><option value="codes">Error codes</option></select></label>
-<label>Search <select id="mode"><option value="HYBRID">Hybrid: meaning and words</option><option value="MEANING">Meaning only</option><option value="WORDS">Exact words only</option></select></label>
+<label>Search <select id="mode"><option value="HYBRID">Hybrid: meaning and words</option><option value="MEANING">Meaning only</option><option value="WORDS">Exact words only</option><option value="RERANKED">Hybrid and reranking</option></select></label>
 </div>
-<div class="row"><button id="s">Test search only</button><button id="a">Test answers (hybrid search)</button><button id="stop" disabled>Stop</button></div>
+<div class="row"><button id="s">Test search only</button><button id="a">Test answers</button><button id="stop" disabled>Stop</button></div>
 <p id="st" aria-live="polite"></p>
 <div class="row" id="tiles" hidden>
 <div class="tile"><b id="t1">-</b><span>Right section came first</span></div>

@@ -45,11 +45,11 @@ class RagEvaluation {
     return questions;
   }
 
-  /** Runs one question. The chat model is called only when withAnswer is true, and always uses hybrid search. */
+  /** Runs one question. The chat model is called only when withAnswer is true. */
   Result run(int index, boolean withAnswer, HybridSearch.Mode mode) {
     Question q = questions.get(index);
     long start = System.nanoTime();
-    RunbookService.Answer answer = withAnswer ? runbook.answer(q.question()) : null;
+    RunbookService.Answer answer = withAnswer ? runbook.answer(q.question(), mode) : null;
     var chunks = withAnswer ? answer.chunks() : runbook.search(q.question(), mode);
     List<String> found = chunks.stream().map(RunbookService.ChunkMatch::section).toList();
     int rank = q.answerable() ? found.indexOf(q.section()) + 1 : 0;

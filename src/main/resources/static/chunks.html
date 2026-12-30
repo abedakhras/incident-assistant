@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;border:1px so
 <section id="a" hidden>
 <h2>1. Retrieval: best chunks by meaning and exact words</h2><div id="ac"></div>
 <h2>2. Augmentation: the prompt sent to the model</h2><pre id="ap"></pre>
-<h2>3. Generation: the answer</h2><div class="ans" id="aa"></div><p id="at"></p>
+<h2>3. Generation: the answer</h2><div class="ans" id="aa"></div><p id="as"></p><p id="at"></p>
 </section>
 <section id="n" hidden>
 <h2>Answer without the runbook</h2><div class="ans no" id="na"></div><p id="nt"></p>
@@ -51,7 +51,7 @@ const run=async(msg,f)=>{buttons.forEach(b=>$(b).disabled=true);['a','n','r'].fo
   try{await f();$('st').textContent=''}catch(e){$('st').textContent=e.message}buttons.forEach(b=>$(b).disabled=false)};
 const secs=x=>(x.millis/1000).toFixed(1)+' s';
 $('ask').onclick=()=>run('Searching the runbook, then asking the model...',async()=>{const x=await post('/rag/ask');
-  $('ac').replaceChildren(...cards(x.chunks));$('ap').textContent=x.prompt;$('aa').textContent=x.answer;$('at').textContent=secs(x);$('a').hidden=false});
+  $('ac').replaceChildren(...cards(x.chunks));$('ap').textContent=x.prompt;$('aa').textContent=x.answer;$('as').textContent=x.sources.length?'Sections given to the model: '+x.sources.join(', '):'';$('at').textContent=secs(x);$('a').hidden=false});
 $('no').onclick=()=>run('Asking the model without the runbook...',async()=>{const x=await post('/rag/ask?useRunbook=false');
   $('na').textContent=x.answer;$('nt').textContent=secs(x);$('n').hidden=false});
 $('go').onclick=()=>run('Searching...',async()=>{const x=await post('/rag/chunks');

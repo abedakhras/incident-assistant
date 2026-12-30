@@ -65,29 +65,26 @@ The same model, with and without RAG:
 
 Search and answers are scored separately, on questions with known answers.
 
-**Search:** how often the right section is among the three sent to the model.
+| 31 questions with an answer in the runbook | Meaning only | Exact words only | Hybrid (default) | Hybrid and reranking |
+| --- | --- | --- | --- | --- |
+| Right section in the top 3 | 30 | 29 | 30 | 30 |
+| Right section first | 25 | 19 | **26** | **26** |
+| Error codes: right section in the top 3 (of 5) | 4 | **5** | **5** | **5** |
+| Correct answers from the model | 26 | not tested | 25 | 26 |
+| Average search time | not measured | not measured | 0.06 s | 0.27 s |
 
-| Questions | Meaning only | Exact words only | Hybrid |
-| --- | --- | --- | --- |
-| First set (17) | **17** | 15 | 16 |
-| Unseen set (9) | 8 | **9** | **9** |
-| Error codes (5) | 2 | **5** | **5** |
-| **Total (31)** | 27 | 29 | **30** |
+On six more questions that the runbook does not cover, the model said so every time, in all three modes that were tested.
 
-Hybrid search has a cost: it lost one question that search by meaning had found. It is the better choice here because error codes matter in incident response.
+What the measurements led to:
 
-**Answers:** the first version answered 13 of 17 correctly although the search had found every section. Three of the four errors were refusals: the model said the runbook did not cover the question, because the wording was different. Telling it to match by meaning fixed them, and the improvement held on questions that were not used to write the prompt:
+- **Hybrid search is the default.** Overall it scores the same as search by meaning, but it finds every error code, which matters in incident response.
+- **Reranking is available but off.** A cross-encoder ([`Reranker`](src/main/java/com/example/incident/rag/Reranker.java)) reads the question and each candidate together. It fixed one question and lost another, and made search about four times slower. With only nine chunks there is little to reorder, so it should be measured again on a larger knowledge base.
+- **The model is now the weak point.** Most wrong answers had the right section in the prompt: Llama 3.2 refused, or confused two numbers in the same section.
+- **A better prompt helped.** On the first 17 questions, the first prompt gave 13 correct answers. Three of the four errors were refusals because the wording was different, so the prompt now says to match by meaning.
+- **Sources come from the search, not from the model.** The model sometimes named the wrong section. The response now lists the sections that the model was given.
+- **Evaluation exposed an indexing bug.** Metadata was embedded together with the text, in an order that changed at every start, so scores changed too. Now only the text is embedded.
 
-| Correct answers | First prompt | Revised prompt | Revised prompt and hybrid search |
-| --- | --- | --- | --- |
-| First set (17) | 13 | **17** | 15 |
-| Unseen set (9) | 5 | **7** | **7** |
-| Error codes (5) | - | - | 4 |
-| Said there is no answer, when there is none (6) | 6 | 6 | 6 |
-
-Hybrid search made error codes usable but cost two answers in the first set: one question lost its section, and in the other the model again confused the two connection limits. Reranking the merged results is the next step.
-
-*Llama 3.2 at temperature 0. The first two columns used search by meaning and the runbook before error codes were added. The sets are small and answers are checked by pattern, so treat the scores as a guide.*
+*Llama 3.2 at temperature 0, on one machine. The sets are small and answers are checked by pattern, so differences of one or two questions are not meaningful.*
 
 <details>
 <summary><b>The first 20 questions, with the first prompt</b></summary>
@@ -115,11 +112,9 @@ Hybrid search made error codes usable but cost two answers in the first set: one
 | How do I add support for a new currency? | None | - | ✓ Said it is not covered |
 | What is the phone number of the bank? | None | - | ✓ Said it is not covered |
 
-Position 1 means that the right section was the closest match. All three matches go into the prompt.
+Position 1 means that the right section was the closest match. All three matches go into the prompt. These results are from before hybrid search and the indexing fix.
 
 </details>
-
-*Llama 3.2 at temperature 0. The set is small and answers are checked by pattern, so treat the scores as a baseline.*
 
 **[How the RAG pipeline works](docs/rag.md)** covers each step, the code behind it, measured similarity scores and where it can fail.
 
@@ -152,9 +147,9 @@ flowchart LR
 
 **An honest "unknown" beats a confident guess.** The model may use only the supplied log and must return `unknown` when the cause is unclear. In incident response, a wrong diagnosis costs more than a missing one.
 
-**The similarity threshold was measured, not guessed.** With `nomic-embed-text`, errors that match a past incident scored 0.59 to 0.74, and unrelated text stayed below 0.45, so the cutoff is 0.55. If nothing passes it, the model is not called.
+**The similarity threshold was measured, not guessed.** With `nomic-embed-text`, eight errors that match a past incident scored 0.66 to 0.87, and everyday text scored up to 0.41, so the cutoff is 0.55. If nothing passes it, the model is not called. Vague log lines can still score up to 0.62, so the model must also answer `unknown` when no incident fits.
 
-**Chunks follow the document's structure.** The runbook is cut at headings, because each section covers one problem. Sections over 120 words are split between paragraphs, with one paragraph repeated. Every chunk keeps the document title and heading. On seven test questions, the right section came first in six and second in one, and the best chunk always scored higher than a single vector for the whole document.
+**Chunks follow the document's structure.** The runbook is cut at headings, because each section covers one problem. Sections over 120 words are split between paragraphs, with one paragraph repeated. Every chunk keeps the document title and heading. On all 31 test questions, the best chunk scored higher than a single vector for the whole document.
 
 **Citations are checked in code.** The model may cite only incidents that were actually retrieved. In testing, Llama 3.2 sometimes answered `unknown` and still suggested a fix from an unrelated incident, so the service discards that fix.
 
@@ -197,7 +192,7 @@ docker compose up -d
 sh mvnw spring-boot:run -Dspring-boot.run.profiles=local,rag
 ```
 
-Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html answers questions from a long runbook, and can ask the same model without the runbook for comparison. http://localhost:8080/eval.html runs the evaluation. The endpoints are `POST /rag/search`, `POST /rag/diagnose`, `POST /rag/ask` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
+Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html answers questions from a long runbook, and can ask the same model without the runbook for comparison. http://localhost:8080/eval.html runs the evaluation. Its reranking option downloads a 23 MB model on first use. The endpoints are `POST /rag/search`, `POST /rag/diagnose`, `POST /rag/ask` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
 
 To use OpenAI, set `OPENAI_API_KEY` and run without the `local` profile. The RAG table is sized for `nomic-embed-text`, so RAG with OpenAI also needs `dimensions: 1536` and a new table.
 
@@ -209,7 +204,7 @@ The diagnosis UI is at http://localhost:8080, and the other capabilities are at 
 sh mvnw test
 ```
 
-Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, input validation, document chunking, rank fusion, and the RAG rules for prompts, citations and unmatched errors. They do not need a database.
+Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, input validation, document chunking, rank fusion, sources, and the RAG rules for prompts, citations and unmatched errors. They do not need a database.
 
 ## Scope and roadmap
 
@@ -218,6 +213,6 @@ This is a personal project. The service data behind the tools and the past incid
 Planned:
 
 - **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart
-- **Reranking** of the search results, and runbook chunks as a second source for diagnosis
+- **Runbook chunks** as a second source for diagnosis
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients

@@ -1,6 +1,7 @@
 package com.example.incident.rag;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,7 +39,7 @@ class RagEvaluationTest {
         .indexOf("How large can the connection pool be?");
     var found = List.of(new RunbookService.ChunkMatch("Who to contact", 0.7, 1, 0, 5, ""),
         new RunbookService.ChunkMatch("Database connections run out", 0.6, 2, 1, 5, ""));
-    when(runbook.answer(anyString())).thenReturn(new RunbookService.Answer("Up to 200 in total.", found, "", 1));
+    when(runbook.answer(anyString(), any())).thenReturn(new RunbookService.Answer("Up to 200 in total.", List.of(), found, "", 1));
 
     var result = evaluation.run(pool, true, HybridSearch.Mode.HYBRID);
 

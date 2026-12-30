@@ -61,9 +61,9 @@ Vectors are used only to find text. The chat model never sees them. It receives 
 
 | Compared with the question | Similarity | Words |
 | --- | --- | --- |
-| **Deploying and rolling back** | **0.586** | 63 |
-| Database connections run out | 0.467 | 111 |
-| Customer was charged twice | 0.464 | 67 |
+| **Deploying and rolling back** | **0.585** | 63 |
+| Database connections run out | 0.468 | 111 |
+| Customer was charged twice | 0.442 | 67 |
 | *Whole runbook as one vector* | *0.421* | *571* |
 
 **Augment.** The prompt carries 241 words of the runbook instead of 571.
@@ -87,6 +87,22 @@ Search by meaning returns a cosine similarity and word search returns a text sco
 
 Chunk B wins because both searches support it.
 
+## Reranking
+
+Hybrid search compares the question with text that was indexed in advance. A cross-encoder reads the question and one chunk together, so it can judge relevance more closely, but it must run once for every candidate. That is why it only reorders the short list from the first search:
+
+```mermaid
+flowchart LR
+    S["Hybrid search<br/>up to 10 candidates"] --> R["Reranker<br/>scores each one<br/>with the question"]
+    R --> T["Best 3<br/>to the prompt"]
+```
+
+[`Reranker`](../src/main/java/com/example/incident/rag/Reranker.java) runs `ms-marco-MiniLM-L6-v2` inside the Java process with ONNX Runtime, because Ollama has no reranking endpoint. The model is pinned to one revision and checked with a checksum. It did not improve the results on this small runbook, so it is off by default and can be selected on the evaluation page.
+
+## Where the sources come from
+
+The code returns the sections it put in the prompt. A small model can name the wrong section, but this list is always real. It shows what the model was given, not which sentence it used. When the runbook does not cover the question, the list is empty.
+
 ## Settings
 
 | Setting | Value | Effect |
@@ -94,11 +110,12 @@ Chunk B wins because both searches support it.
 | `chunk-max-words` | 120 | Smaller chunks are more precise but carry less context |
 | Chunks per question | 3 | More chunks give more context, but also more unrelated text and a slower answer |
 | `min-similarity` | 0.55 | Used for past incidents: weaker matches are dropped |
+| `reranker-directory` | `~/.incident-assistant/reranker` | Where the optional reranking model is stored |
 | `dimensions` | 768 | Must match the embedding model. Changing the model means indexing everything again |
 
 ## Where it can fail
 
 - **Retrieval fails:** the right chunk is not among the three. The model cannot answer correctly from text it never received.
-- **Generation fails:** the right chunk is there, but the model misreads it. With the first prompt, Llama 3.2 answered that the connection pool can have 200 connections, which is the database total, instead of 50 per instance.
+- **Generation fails:** the right chunk is there, but the model misreads it. Llama 3.2 answered that the connection pool can have 200 connections, which is the database total, instead of 50 per instance.
 
 These are separate problems, so [`RagEvaluation`](../src/main/java/com/example/incident/rag/RagEvaluation.java) scores them separately. The [question set](../src/main/resources/rag/eval-questions.json) gives each question its expected section and a pattern that a correct answer must contain. Some questions have no answer in the runbook, to check that the model says so. A unit test verifies that every expected answer really appears in its section. The [README](../README.md) shows the results.

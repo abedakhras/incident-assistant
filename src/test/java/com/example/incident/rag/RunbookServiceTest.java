@@ -35,8 +35,7 @@ class RunbookServiceTest {
   @BeforeEach
   void setUp() throws Exception {
     when(model.getOptions()).thenReturn(ChatOptions.builder().build());
-    when(model.call(any(Prompt.class)))
-        .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("Redeploy.")))));
+    modelSays("Redeploy.");
     service = new RunbookService(mock(VectorStore.class), hybrid, mock(EmbeddingModel.class), ChatClient.builder(model),
         new ClassPathResource("rag/payment-service-runbook.md"), 120);
   }
@@ -55,6 +54,29 @@ class RunbookServiceTest {
     assertThat(sent.getValue().getContents()).contains("Select Redeploy", "How do I roll back?")
         .doesNotContain("idempotency key");
     assertThat(answer.answer()).isEqualTo("Redeploy.");
+  }
+
+  @Test
+  void takesSourcesFromTheSearchAndNamesEachSectionOnce() {
+    when(hybrid.search(anyString(), anyString(), anyInt(), any()))
+        .thenReturn(List.of(hit("Rolling back"), hit("Who to contact"), hit("Rolling back")));
+    assertThat(service.answer("How do I roll back?").sources()).containsExactly("Rolling back", "Who to contact");
+  }
+
+  @Test
+  void givesNoSourcesWhenTheRunbookDoesNotCoverTheQuestion() {
+    when(hybrid.search(anyString(), anyString(), anyInt(), any())).thenReturn(List.of(hit("Rolling back")));
+    modelSays("The runbook does not cover this.");
+    assertThat(service.answer("What is the database password?").sources()).isEmpty();
+  }
+
+  private void modelSays(String text) {
+    when(model.call(any(Prompt.class)))
+        .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(text)))));
+  }
+
+  private static HybridSearch.Hit hit(String section) {
+    return new HybridSearch.Hit(new Document("text", Map.of("section", section)), 1, 0, 0.01);
   }
 
   @Test
