@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RagEvaluation {
 
   /** The section is null when the runbook has no answer. The model should then say so. */
-  record Question(String question, String section, String answerPattern) {
+  record Question(String set, String question, String section, String answerPattern) {
     boolean answerable() {
       return section != null;
     }
@@ -45,12 +45,12 @@ class RagEvaluation {
     return questions;
   }
 
-  /** Runs one question. The chat model is called only when withAnswer is true. */
-  Result run(int index, boolean withAnswer) {
+  /** Runs one question. The chat model is called only when withAnswer is true, and always uses hybrid search. */
+  Result run(int index, boolean withAnswer, HybridSearch.Mode mode) {
     Question q = questions.get(index);
     long start = System.nanoTime();
     RunbookService.Answer answer = withAnswer ? runbook.answer(q.question()) : null;
-    var chunks = withAnswer ? answer.chunks() : runbook.search(q.question());
+    var chunks = withAnswer ? answer.chunks() : runbook.search(q.question(), mode);
     List<String> found = chunks.stream().map(RunbookService.ChunkMatch::section).toList();
     int rank = q.answerable() ? found.indexOf(q.section()) + 1 : 0;
     return new Result(q.question(), q.section(), found, rank,

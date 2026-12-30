@@ -42,11 +42,15 @@ The dashed step is planned. Today the service indexes sample files from the repo
 
 ```mermaid
 flowchart LR
-    Q["Error log<br/>or question"] -->|embed| R["Retrieve<br/>closest 3"]
-    V[("PostgreSQL<br/>+ pgvector")] --> R
-    R --> A["Augment<br/>the prompt"]
+    Q["Question"] --> M["Search by meaning<br/>vectors"]
+    Q --> W["Search by exact words<br/>PostgreSQL full text"]
+    M --> F["Merge<br/>best 3"]
+    W --> F
+    F --> A["Augment<br/>the prompt"]
     A --> G["Generate<br/>LLM answer"]
 ```
+
+Questions about the runbook use this hybrid search. Vectors understand different wording, and exact words catch identifiers such as `PAY-1001`, which carry no meaning for an embedding model. The two ranked lists are merged with reciprocal rank fusion in [`HybridSearch`](src/main/java/com/example/incident/rag/HybridSearch.java). Error logs are matched with past incidents by meaning only.
 
 The same model, with and without RAG:
 
@@ -59,26 +63,31 @@ The same model, with and without RAG:
 
 **3. Measure it**
 
-Search and answers are scored separately on 20 questions with known answers:
+Search and answers are scored separately, on questions with known answers.
 
-| Measure | Result |
-| --- | --- |
-| Right section in the top 3 | 17 of 17 |
-| Right section came first | 15 of 17 |
-| Correct answers | 13 of 17 |
-| Said the runbook has no answer, when it has none | 3 of 3 |
+**Search:** how often the right section is among the three sent to the model.
 
-The search found the right section every time, so all four wrong answers come from the model:
+| Questions | Meaning only | Exact words only | Hybrid |
+| --- | --- | --- | --- |
+| First set (17) | **17** | 15 | 16 |
+| Unseen set (9) | 8 | **9** | **9** |
+| Error codes (5) | 2 | **5** | **5** |
+| **Total (31)** | 27 | 29 | **30** |
 
-| What went wrong | Count | Likely cause |
+Hybrid search has a cost: it lost one question that search by meaning had found. It is the better choice here because error codes matter in incident response.
+
+**Answers:** the first version answered 13 of 17 correctly although the search had found every section. Three of the four errors were refusals: the model said the runbook did not cover the question, because the wording was different. Telling it to match by meaning fixed them, and the improvement held on questions that were not used to write the prompt:
+
+| Correct answers | First prompt | Revised prompt |
 | --- | --- | --- |
-| Said the runbook does not cover the question, although the text was in the prompt | 3 | The question uses different words from the runbook, such as "cancel a release" for "roll back". The prompt tells the model to refuse when unsure, which can make it too cautious. |
-| Chose the wrong number: 200 instead of 50 | 1 | The same sentence gives two limits: 50 connections for each instance and 200 for the whole database. |
+| First set (17) | 13 | **17** |
+| Unseen set (9) | 5 | **7** |
+| Said there is no answer, when there is none (6) | 6 | 6 |
 
-Llama 3.2 is also a small model that runs locally. The next step is to test each cause separately, first with a revised prompt and then with a larger model, and compare the scores with this baseline.
+*Llama 3.2 at temperature 0, before hybrid search was added. The sets are small and answers are checked by pattern, so treat the scores as a guide.*
 
 <details>
-<summary><b>All 20 test questions and results</b></summary>
+<summary><b>The first 20 questions, with the first prompt</b></summary>
 
 | Question | Expected section | Search position | Model answer (shortened) |
 | --- | --- | --- | --- |
@@ -117,7 +126,7 @@ Position 1 means that the right section was the closest match. All three matches
 | --- | --- |
 | **Reliable structured output** | Model responses are constrained to a JSON schema derived from a Java record, so callers get a typed contract instead of free text. [`DiagnosisService`](src/main/java/com/example/incident/DiagnosisService.java) |
 | **Retrieval-augmented generation (RAG)** | Finds similar past incidents in PostgreSQL with pgvector, adds them to the prompt, and returns a diagnosis with verified source IDs. [`RagService`](src/main/java/com/example/incident/rag/RagService.java) |
-| **Question answering over documents** | Splits a long runbook into chunks by topic, retrieves the closest ones and answers only from them. [`MarkdownChunker`](src/main/java/com/example/incident/rag/MarkdownChunker.java) |
+| **Question answering over documents** | Splits a long runbook into chunks by topic, retrieves the best ones with hybrid search and answers only from them. [`MarkdownChunker`](src/main/java/com/example/incident/rag/MarkdownChunker.java) |
 | **Tool calling** | The model decides which Java methods to call to look up service health and recent deployments, and the response lists every call it made. [`ToolLab`](src/main/java/com/example/incident/lab/ToolLab.java) |
 | **Prompt evaluation** | Zero-shot, few-shot and chain-of-thought prompts are scored against labelled errors for accuracy and time. Few-shot examples stay separate from the test set. [`PromptLab`](src/main/java/com/example/incident/lab/PromptLab.java) |
 | **Multi-step LLM workflow** | A draft, review and revise pipeline checks customer messages against explicit rules. [`SelfCritiqueLab`](src/main/java/com/example/incident/lab/SelfCritiqueLab.java) |
@@ -197,7 +206,7 @@ The diagnosis UI is at http://localhost:8080, and the other capabilities are at 
 sh mvnw test
 ```
 
-Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, input validation, document chunking, and the RAG rules for prompts, citations and unmatched errors. They do not need a database.
+Integration tests start the full application and send HTTP requests through it to a fake OpenAI-compatible server. They run without an API key and cover structured output, token reporting, logs containing JSON, input validation, document chunking, rank fusion, and the RAG rules for prompts, citations and unmatched errors. They do not need a database.
 
 ## Scope and roadmap
 
@@ -206,6 +215,6 @@ This is a personal project. The service data behind the tools and the past incid
 Planned:
 
 - **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart
-- **Better RAG answers**, measured against the baseline, and runbook chunks as a second source for diagnosis
+- **Reranking** of the search results, and runbook chunks as a second source for diagnosis
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients

@@ -6,6 +6,7 @@
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:960px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
 button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #1b4fa8;background:#1b4fa8;color:#fff;cursor:pointer}button:disabled{opacity:.6}#stop{background:#fff;color:#1b4fa8}
+select{font:inherit;padding:7px 10px;border:1px solid #aab3c0;border-radius:6px;background:#fff}label{display:flex;gap:8px;align-items:center}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
 .tile{border:1px solid #d5dae2;border-radius:6px;padding:12px 16px;flex:1 1 200px}.tile b{display:block;font-size:26px;font-weight:600}.tile span{color:#4a5568;font-size:14px}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #d5dae2;padding:6px 8px;text-align:left;vertical-align:top}
@@ -16,7 +17,11 @@ button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #1b4fa8;
 <p><a href="/">Back to Incident Assistant</a></p>
 <h1>RAG quality</h1>
 <p>Runs questions with known answers and scores two things separately: did the search find the right section, and is the answer correct?</p>
-<div class="row"><button id="s">Test search only</button><button id="a">Test search and answers</button><button id="stop" disabled>Stop</button></div>
+<div class="row">
+<label>Questions <select id="set"><option value="">All</option><option value="base">First set</option><option value="unseen">Unseen set</option><option value="codes">Error codes</option></select></label>
+<label>Search <select id="mode"><option value="HYBRID">Hybrid: meaning and words</option><option value="MEANING">Meaning only</option><option value="WORDS">Exact words only</option></select></label>
+</div>
+<div class="row"><button id="s">Test search only</button><button id="a">Test answers (hybrid search)</button><button id="stop" disabled>Stop</button></div>
 <p id="st" aria-live="polite"></p>
 <div class="row" id="tiles" hidden>
 <div class="tile"><b id="t1">-</b><span>Right section came first</span></div>
@@ -32,8 +37,8 @@ const cell=(row,text,cls)=>{const c=row.insertCell();c.textContent=text;if(cls)c
 const mark=(row,ok,label,text)=>{const c=row.insertCell(),b=document.createElement('span');b.className=ok?'ok':'bad';b.textContent=(ok?'✓ ':'✗ ')+label;c.append(b);if(text){const d=document.createElement('div');d.textContent=text;c.append(d)}};
 const run=async withAnswer=>{stop=false;$('s').disabled=$('a').disabled=true;$('stop').disabled=false;const body=$('tb').tBodies[0];body.replaceChildren();$('tb').hidden=$('tiles').hidden=false;
   let n=0,first=0,top=0,ans=0,none=0,noneOk=0;
-  try{const qs=await get('/rag/eval','GET');let i=0;
-    for(;i<qs.length&&!stop;i++){$('st').textContent=`Question ${i+1} of ${qs.length}...`;const r=await get(`/rag/eval/${i}?withAnswer=${withAnswer}`,'POST');
+  try{const all=await get('/rag/eval','GET'),qs=all.map((q,k)=>({...q,k})).filter(q=>!$('set').value||q.set===$('set').value);let i=0;
+    for(;i<qs.length&&!stop;i++){$('st').textContent=`Question ${i+1} of ${qs.length}...`;const r=await get(`/rag/eval/${qs[i].k}?withAnswer=${withAnswer}&mode=${$('mode').value}`,'POST');
       const row=body.insertRow();cell(row,r.question);cell(row,r.expectedSection||'None: not in the runbook');
       if(r.expectedSection){n++;if(r.rank===1)first++;if(r.rank)top++;mark(row,r.rank>0,r.rank?'position '+r.rank:'not found',r.rank===1?'':r.foundSections.join(', '))}else{none++;cell(row,'-')}
       if(withAnswer){mark(row,r.answerCorrect,r.answerCorrect?'correct':'wrong',r.answer);if(r.answerCorrect)r.expectedSection?ans++:noneOk++}else cell(row,'-');

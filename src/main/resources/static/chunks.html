@@ -26,7 +26,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;border:1px so
 <div class="row"><button id="ask">Ask with the runbook</button><button id="no">Ask without the runbook</button><button id="go">Compare search only</button></div>
 <p id="st" aria-live="polite"></p>
 <section id="a" hidden>
-<h2>1. Retrieval: closest chunks</h2><div id="ac"></div>
+<h2>1. Retrieval: best chunks by meaning and exact words</h2><div id="ac"></div>
 <h2>2. Augmentation: the prompt sent to the model</h2><pre id="ap"></pre>
 <h2>3. Generation: the answer</h2><div class="ans" id="aa"></div><p id="at"></p>
 </section>
@@ -39,13 +39,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;border:1px so
 </section>
 <script>
 const $=id=>document.getElementById(id);
-const card=(cls,title,score,words,text)=>{const d=document.createElement('div'),t=document.createElement('div'),b=document.createElement('strong'),s=document.createElement('span'),bar=document.createElement('div'),i=document.createElement('i');
-  d.className='card '+cls;t.className='top';b.textContent=title;s.textContent=`similarity ${score.toFixed(3)} · ${words} words`;t.append(b,s);bar.className='bar';i.style.width=Math.max(0,score*100)+'%';bar.append(i);d.append(t,bar);
+const card=(cls,title,score,words,text,ranks)=>{const d=document.createElement('div'),t=document.createElement('div'),b=document.createElement('strong'),s=document.createElement('span'),bar=document.createElement('div'),i=document.createElement('i');
+  d.className='card '+cls;t.className='top';b.textContent=title;s.textContent=(ranks?ranks+' · ':'')+(score==null?'':`similarity ${score.toFixed(3)} · `)+`${words} words`;t.append(b,s);bar.className='bar';i.style.width=Math.max(0,(score||0)*100)+'%';bar.append(i);d.append(t,bar);
   if(text){const p=document.createElement('p');p.className='t';p.textContent=text;d.append(p)}return d};
 const post=async url=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:$('q').value});
   if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');
   if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');return r.json()};
-const cards=cs=>cs.map((c,i)=>card(i?'':'best',c.section,c.similarity,c.words,c.text));
+const cards=cs=>cs.map((c,i)=>card(i?'':'best',c.section,c.similarity,c.words,c.text,`meaning ${c.meaningRank?'#'+c.meaningRank:'-'}, words ${c.wordsRank?'#'+c.wordsRank:'-'}`));
 const buttons=['ask','no','go'];
 const run=async(msg,f)=>{buttons.forEach(b=>$(b).disabled=true);['a','n','r'].forEach(s=>$(s).hidden=true);$('st').textContent=msg;
   try{await f();$('st').textContent=''}catch(e){$('st').textContent=e.message}buttons.forEach(b=>$(b).disabled=false)};
@@ -57,7 +57,7 @@ $('no').onclick=()=>run('Asking the model without the runbook...',async()=>{cons
 $('go').onclick=()=>run('Searching...',async()=>{const x=await post('/rag/chunks');
   $('w').replaceChildren(card('whole','Payment service runbook',x.wholeDocumentSimilarity,x.wholeDocumentWords));
   $('ch').textContent=`Closest 3 of ${x.totalChunks} chunks`;$('c').replaceChildren(...cards(x.chunks));$('r').hidden=false});
-['How large can the connection pool be?','Who do I call at night?','How do I go back to the previous version?'].forEach(t=>{const b=document.createElement('button');b.className='q';b.textContent=t;b.onclick=()=>{$('q').value=t};$('ex').append(b)});
+['What do I do about PAY-1001?','How large can the connection pool be?','Who do I call at night?','How do I go back to the previous version?'].forEach(t=>{const b=document.createElement('button');b.className='q';b.textContent=t;b.onclick=()=>{$('q').value=t};$('ex').append(b)});
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!$('ask').disabled)$('ask').click()};
 </script>
 </body>

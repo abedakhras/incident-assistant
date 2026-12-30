@@ -58,11 +58,12 @@ class RagController {
 
   /** Runs one evaluation question, so the client can show progress on slow hardware. */
   @PostMapping("/rag/eval/{index}")
-  RagEvaluation.Result evaluate(@PathVariable int index, @RequestParam(defaultValue = "false") boolean withAnswer) {
+  RagEvaluation.Result evaluate(@PathVariable int index, @RequestParam(defaultValue = "false") boolean withAnswer,
+                                @RequestParam(defaultValue = "HYBRID") HybridSearch.Mode mode) {
     if (index < 0 || index >= evaluation.questions().size()) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such question");
     }
-    return evaluation.run(index, withAnswer);
+    return evaluation.run(index, withAnswer, mode);
   }
 
   private static String valid(String log) {
