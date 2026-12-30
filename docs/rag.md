@@ -22,6 +22,25 @@ flowchart TB
     V -.->|text and vectors| R
 ```
 
+## Keeping the knowledge current
+
+In daily work, incidents close and runbooks change. A production setup would index each change as it happens:
+
+```mermaid
+flowchart LR
+    J["Closed Jira incident<br/>or updated runbook"] -.-> C["Chunk"]
+    C --> E["Embed"]
+    E --> V[("PostgreSQL<br/>+ pgvector")]
+```
+
+The dashed step is planned. Today the service indexes sample files from the repository at startup.
+
+- **New incident:** when the ticket closes, its problem, cause and fix are embedded and become searchable.
+- **Changed runbook:** its old chunks are deleted before the new ones are added. Otherwise the model could answer from outdated instructions.
+- **Stable IDs:** indexing the same incident again updates its row instead of adding a copy.
+
+The deletion of old runbook chunks and the stable IDs are already in the code, in [`RunbookService.run`](../src/main/java/com/example/incident/rag/RunbookService.java) and [`PastIncident`](../src/main/java/com/example/incident/rag/PastIncident.java).
+
 ## What each step does
 
 | Step | What happens | Component | Code |

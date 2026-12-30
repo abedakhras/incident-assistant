@@ -27,11 +27,23 @@ Send it a stack trace or log extract. It returns a typed result with the root ca
 
 The model does not know this company's incidents or procedures. So the service finds the relevant past incidents or runbook sections by meaning, using vector search in PostgreSQL. It adds that text to the prompt, and the model answers from it.
 
+**1. Build the knowledge base**
+
 ```mermaid
 flowchart LR
-    K["Past incidents<br/>and runbook"] -->|chunk and embed| V[("PostgreSQL<br/>+ pgvector")]
+    J["Closed Jira incident<br/>or updated runbook"] -.-> C["Chunk"]
+    C --> E["Embed"]
+    E --> V[("PostgreSQL<br/>+ pgvector")]
+```
+
+The dashed step is planned. Today the service indexes sample files from the repository at startup.
+
+**2. Answer from it**
+
+```mermaid
+flowchart LR
     Q["Error log<br/>or question"] -->|embed| R["Retrieve<br/>closest 3"]
-    V --> R
+    V[("PostgreSQL<br/>+ pgvector")] --> R
     R --> A["Augment<br/>the prompt"]
     A --> G["Generate<br/>LLM answer"]
 ```
@@ -143,6 +155,7 @@ Retrieval does not guarantee a correct answer. Asked how large the connection po
 
 Planned:
 
+- **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart
 - **RAG evaluation** on a larger labelled set, and runbook chunks as a second source for diagnosis
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients
