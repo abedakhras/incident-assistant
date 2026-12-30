@@ -1,0 +1,22 @@
+[
+  {"question": "When should I cancel a release that has just gone out?", "section": "Deploying and rolling back", "answerPattern": "\\b2\\s?%|2 percent"},
+  {"question": "How do I return to the version that worked?", "section": "Deploying and rolling back", "answerPattern": "redeploy"},
+  {"question": "How many servers should I update at the same time?", "section": "Deploying and rolling back", "answerPattern": "\\b(one|1)\\b"},
+  {"question": "How large can the connection pool be?", "section": "Database connections run out", "answerPattern": "\\b50\\b"},
+  {"question": "How many connections does the database accept altogether?", "section": "Database connections run out", "answerPattern": "\\b200\\b"},
+  {"question": "The connection problem is fixed. How long should I keep watching?", "section": "Database connections run out", "answerPattern": "\\b30\\b"},
+  {"question": "The bank is down. Can we still accept payments?", "section": "Bank provider is slow or down", "answerPattern": "queue"},
+  {"question": "How long must the bank be healthy before I switch queue mode off?", "section": "Bank provider is slow or down", "answerPattern": "\\b15\\b"},
+  {"question": "The buyer's card was debited two times. What now?", "section": "Customer was charged twice", "answerPattern": "refund"},
+  {"question": "When will the buyer see the refunded money?", "section": "Customer was charged twice", "answerPattern": "three to five|3\\s?(to|-)\\s?5"},
+  {"question": "In which month does the bank certificate expire?", "section": "Certificates and API keys", "answerPattern": "march"},
+  {"question": "How often do we replace API keys?", "section": "Certificates and API keys", "answerPattern": "\\b90\\b"},
+  {"question": "I changed an API key. How long does the old one keep working?", "section": "Certificates and API keys", "answerPattern": "\\b24\\b"},
+  {"question": "The money was taken but the order still shows as unpaid. Where do I look?", "section": "Kafka events are missing", "answerPattern": "outbox"},
+  {"question": "Is it safe to publish the same event again?", "section": "Kafka events are missing", "answerPattern": "\\b(yes|safe)\\b"},
+  {"question": "It is 3 AM and payments are failing. Who do I wake up?", "section": "Who to contact", "answerPattern": "on-call"},
+  {"question": "We think card numbers were leaked. Who should know first?", "section": "Who to contact", "answerPattern": "security team"},
+  {"question": "What is the database password?", "section": null, "answerPattern": "does not cover"},
+  {"question": "How do I add support for a new currency?", "section": null, "answerPattern": "does not cover"},
+  {"question": "What is the phone number of the bank?", "section": null, "answerPattern": "does not cover"}
+]

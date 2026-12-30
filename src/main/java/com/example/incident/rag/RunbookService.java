@@ -100,7 +100,7 @@ class RunbookService implements ApplicationRunner {
         .system(system).user(u -> u.text("{text}").param("text", user)).call().content();
   }
 
-  private List<ChunkMatch> search(String question) {
+  List<ChunkMatch> search(String question) {
     return store.similaritySearch(SearchRequest.builder()
             .query(question).topK(3).filterExpression(ONLY_RUNBOOKS).build())
         .stream().map(d -> new ChunkMatch(String.valueOf(d.getMetadata().get("section")),

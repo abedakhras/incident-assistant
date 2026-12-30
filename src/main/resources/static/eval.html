@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG quality</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:960px;margin:32px auto;padding:0 16px;color:#1c2430;background:#fff}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #1b4fa8;background:#1b4fa8;color:#fff;cursor:pointer}button:disabled{opacity:.6}#stop{background:#fff;color:#1b4fa8}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.tile{border:1px solid #d5dae2;border-radius:6px;padding:12px 16px;flex:1 1 200px}.tile b{display:block;font-size:26px;font-weight:600}.tile span{color:#4a5568;font-size:14px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #d5dae2;padding:6px 8px;text-align:left;vertical-align:top}
+.ok{color:#17663a;font-weight:600}.bad{color:#a32424;font-weight:600}
+</style>
+</head>
+<body>
+<p><a href="/">Back to Incident Assistant</a></p>
+<h1>RAG quality</h1>
+<p>Runs questions with known answers and scores two things separately: did the search find the right section, and is the answer correct?</p>
+<div class="row"><button id="s">Test search only</button><button id="a">Test search and answers</button><button id="stop" disabled>Stop</button></div>
+<p id="st" aria-live="polite"></p>
+<div class="row" id="tiles" hidden>
+<div class="tile"><b id="t1">-</b><span>Right section came first</span></div>
+<div class="tile"><b id="t3">-</b><span>Right section in the top 3</span></div>
+<div class="tile"><b id="ta">-</b><span>Correct answers</span></div>
+<div class="tile"><b id="tu">-</b><span>Admitted there is no answer</span></div>
+</div>
+<div class="wrap"><table id="tb" hidden><thead><tr><th>Question</th><th>Expected section</th><th>Search</th><th>Answer</th></tr></thead><tbody></tbody></table></div>
+<script>
+const $=id=>document.getElementById(id);let stop=false;
+const get=async(u,m)=>{const r=await fetch(u,{method:m});if(r.status===404)throw new Error('RAG is off. Start the app with the "rag" profile.');if(!r.ok)throw new Error('Error '+r.status+'. See the application log.');return r.json()};
+const cell=(row,text,cls)=>{const c=row.insertCell();c.textContent=text;if(cls)c.className=cls;return c};
+const mark=(row,ok,label,text)=>{const c=row.insertCell(),b=document.createElement('span');b.className=ok?'ok':'bad';b.textContent=(ok?'✓ ':'✗ ')+label;c.append(b);if(text){const d=document.createElement('div');d.textContent=text;c.append(d)}};
+const run=async withAnswer=>{stop=false;$('s').disabled=$('a').disabled=true;$('stop').disabled=false;const body=$('tb').tBodies[0];body.replaceChildren();$('tb').hidden=$('tiles').hidden=false;
+  let n=0,first=0,top=0,ans=0,none=0,noneOk=0;
+  try{const qs=await get('/rag/eval','GET');let i=0;
+    for(;i<qs.length&&!stop;i++){$('st').textContent=`Question ${i+1} of ${qs.length}...`;const r=await get(`/rag/eval/${i}?withAnswer=${withAnswer}`,'POST');
+      const row=body.insertRow();cell(row,r.question);cell(row,r.expectedSection||'None: not in the runbook');
+      if(r.expectedSection){n++;if(r.rank===1)first++;if(r.rank)top++;mark(row,r.rank>0,r.rank?'position '+r.rank:'not found',r.rank===1?'':r.foundSections.join(', '))}else{none++;cell(row,'-')}
+      if(withAnswer){mark(row,r.answerCorrect,r.answerCorrect?'correct':'wrong',r.answer);if(r.answerCorrect)r.expectedSection?ans++:noneOk++}else cell(row,'-');
+      $('t1').textContent=`${first} of ${n}`;$('t3').textContent=`${top} of ${n}`;$('ta').textContent=withAnswer?`${ans} of ${n}`:'-';$('tu').textContent=withAnswer?`${noneOk} of ${none}`:'-'}
+    $('st').textContent=stop?`Stopped after ${i} of ${qs.length} questions.`:`Finished ${qs.length} questions.`}catch(e){$('st').textContent=e.message}
+  $('s').disabled=$('a').disabled=false;$('stop').disabled=true};
+$('s').onclick=()=>run(false);$('a').onclick=()=>run(true);$('stop').onclick=()=>{stop=true;$('stop').disabled=true;$('st').textContent='Stopping after this question...'};
+</script>
+</body>
+</html>

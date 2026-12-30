@@ -57,6 +57,21 @@ The same model, with and without RAG:
 
 *Summarised from runs with Llama 3.2 on sample data.*
 
+**3. Measure it**
+
+Search and answers are scored separately on 20 questions with known answers:
+
+| Measure | Result |
+| --- | --- |
+| Right section in the top 3 | 17 of 17 |
+| Right section came first | 15 of 17 |
+| Correct answers | 13 of 17 |
+| Said the runbook has no answer, when it has none | 3 of 3 |
+
+The search found the right section every time, so all four wrong answers come from the model. Improving the prompt or the model will help more than changing the search.
+
+*Llama 3.2 at temperature 0. The set is small and answers are checked by pattern, so treat the scores as a baseline.*
+
 **[How the RAG pipeline works](docs/rag.md)** covers each step, the code behind it, measured similarity scores and where it can fail.
 
 ## Engineering highlights
@@ -133,7 +148,7 @@ docker compose up -d
 sh mvnw spring-boot:run -Dspring-boot.run.profiles=local,rag
 ```
 
-Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html answers questions from a long runbook, and can ask the same model without the runbook for comparison. The endpoints are `POST /rag/search`, `POST /rag/diagnose`, `POST /rag/ask` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
+Open http://localhost:8080/rag.html to see each step: the incidents found, the prompt sent and the answer. http://localhost:8080/chunks.html answers questions from a long runbook, and can ask the same model without the runbook for comparison. http://localhost:8080/eval.html runs the evaluation. The endpoints are `POST /rag/search`, `POST /rag/diagnose`, `POST /rag/ask` and `POST /rag/chunks`. The table is created automatically, and the bundled incidents and runbook are sample data.
 
 To use OpenAI, set `OPENAI_API_KEY` and run without the `local` profile. The RAG table is sized for `nomic-embed-text`, so RAG with OpenAI also needs `dimensions: 1536` and a new table.
 
@@ -151,11 +166,9 @@ Integration tests start the full application and send HTTP requests through it t
 
 This is a personal project. The service data behind the tools and the past incidents are sample data, and authentication and rate limiting are not included.
 
-Retrieval does not guarantee a correct answer. Asked how large the connection pool can be, Llama 3.2 received the right section but answered 200, the database total, instead of 50 per instance.
-
 Planned:
 
 - **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart
-- **RAG evaluation** on a larger labelled set, and runbook chunks as a second source for diagnosis
+- **Better RAG answers**, measured against the baseline, and runbook chunks as a second source for diagnosis
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients

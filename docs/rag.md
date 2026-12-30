@@ -90,4 +90,24 @@ Scores and answers were measured with `nomic-embed-text` and `llama3.2` at tempe
 - **Retrieval fails:** the right chunk is not among the three. The model cannot answer correctly from text it never received.
 - **Generation fails:** the right chunk is there, but the model misreads it. Asked how large the connection pool can be, Llama 3.2 answered 200, the database total, instead of 50 per instance.
 
-These are separate problems, so they should be measured separately.
+These are separate problems, so [`RagEvaluation`](../src/main/java/com/example/incident/rag/RagEvaluation.java) scores them separately. The [question set](../src/main/resources/rag/eval-questions.json) gives each question its expected section and a pattern that a correct answer must contain. Three questions have no answer in the runbook, to check that the model says so. A unit test verifies that every expected answer really appears in its section.
+
+Baseline with `nomic-embed-text` and `llama3.2`:
+
+| Measure | Result |
+| --- | --- |
+| Right section in the top 3 | 17 of 17 |
+| Right section came first | 15 of 17 |
+| Correct answers | 13 of 17 |
+| Said the runbook has no answer, when it has none | 3 of 3 |
+
+The four wrong answers:
+
+| Question | What went wrong |
+| --- | --- |
+| How large can the connection pool be? | Answered 200, the database total, instead of 50 |
+| When should I cancel a release that has just gone out? | Said the runbook does not cover it, although the section came first |
+| How many servers should I update at the same time? | Same, with the section in second place |
+| The money was taken but the order still shows as unpaid. Where do I look? | Same, with the section in second place |
+
+In three of the four, the model refused although it had the text. The question used different words from the runbook, such as "cancel a release" for "roll back".
