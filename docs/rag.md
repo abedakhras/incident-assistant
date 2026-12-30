@@ -35,6 +35,14 @@ flowchart LR
 
 The dashed step is planned. Today the service indexes sample files from the repository at startup.
 
+The planned Jira job has three steps:
+
+1. **Fetch:** once a day, ask the Jira API for incidents that were closed or changed since the last successful run.
+2. **Prepare:** build one text from the problem, cause and fix, and add metadata such as the service and ticket number. Long tickets are split into chunks.
+3. **Store:** embed the text and save it in the same table that the search already uses.
+
+Fetching only the changes keeps each run short and avoids embedding everything again.
+
 - **New incident:** when the ticket closes, its problem, cause and fix are embedded and become searchable.
 - **Changed runbook:** its old chunks are deleted before the new ones are added. Otherwise the model could answer from outdated instructions.
 - **Stable IDs:** indexing the same incident again updates its row instead of adding a copy.
@@ -98,6 +106,21 @@ flowchart LR
 ```
 
 [`Reranker`](../src/main/java/com/example/incident/rag/Reranker.java) runs `ms-marco-MiniLM-L6-v2` inside the Java process with ONNX Runtime, because Ollama has no reranking endpoint. The model is pinned to one revision and checked with a checksum. It did not improve the results on this small runbook, so it is off by default and can be selected on the evaluation page.
+
+## Planned: query rewriting
+
+A question such as "It happened again, what do we do?" has nothing to search for. Query rewriting adds one model call before the search:
+
+```mermaid
+flowchart LR
+    Q["Vague question<br/>+ conversation"] -.-> W["LLM rewrites it<br/>as a clear question"]
+    W -.-> S["Hybrid search"]
+    S --> A["LLM answers<br/>from the best 3"]
+```
+
+With an earlier message about failed payments, the search could receive "Payments fail because no database connections are free". The dashed steps are not built yet.
+
+The cost is one more model call per question, and a wrong rewrite can send the search in the wrong direction. It would be kept only if it improves the evaluation scores.
 
 ## Where the sources come from
 

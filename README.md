@@ -212,7 +212,8 @@ This is a personal project. The service data behind the tools and the past incid
 
 Planned:
 
-- **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart
+- **Continuous ingestion** from Jira and runbook changes, so new incidents become searchable without a restart ([design](docs/rag.md#keeping-the-knowledge-current))
+- **Query rewriting**, so vague follow-up questions can be searched ([design](docs/rag.md#planned-query-rewriting))
 - **Runbook chunks** as a second source for diagnosis
 - **Investigation agent** with human approval before any action
 - **MCP server** exposing the incident tools to other AI clients
