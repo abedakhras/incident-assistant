@@ -68,7 +68,14 @@ Search and answers are scored separately on 20 questions with known answers:
 | Correct answers | 13 of 17 |
 | Said the runbook has no answer, when it has none | 3 of 3 |
 
-The search found the right section every time, so all four wrong answers come from the model. Improving the prompt or the model will help more than changing the search.
+The search found the right section every time, so all four wrong answers come from the model:
+
+| What went wrong | Count | Likely cause |
+| --- | --- | --- |
+| Said the runbook does not cover the question, although the text was in the prompt | 3 | The question uses different words from the runbook, such as "cancel a release" for "roll back". The prompt tells the model to refuse when unsure, which can make it too cautious. |
+| Chose the wrong number: 200 instead of 50 | 1 | The same sentence gives two limits: 50 connections for each instance and 200 for the whole database. |
+
+Llama 3.2 is also a small model that runs locally. The next step is to test each cause separately, first with a revised prompt and then with a larger model, and compare the scores with this baseline.
 
 *Llama 3.2 at temperature 0. The set is small and answers are checked by pattern, so treat the scores as a baseline.*
 
