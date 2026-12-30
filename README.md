@@ -61,6 +61,8 @@ flowchart LR
     C --> R[Diagnosis + sources]
 ```
 
+[How the RAG pipeline works](docs/rag.md) explains each step with a worked example.
+
 ## Design decisions
 
 **An honest "unknown" beats a confident guess.** The model may use only the supplied log and must return `unknown` when the cause is unclear. In incident response, a wrong diagnosis costs more than a missing one.
